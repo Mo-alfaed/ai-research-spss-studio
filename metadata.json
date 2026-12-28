@@ -1,0 +1,6 @@
+{
+  "name": "AI Research & SPSS Studio",
+  "description": "End-to-end academic research and statistical analysis suite by Mohammed Al-Faed featuring study design, sample size calculation, data simulation, statistical auditing, SPSS syntax generation, and APA 7th edition reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,44 @@
+name: Build & Release Windows App (.exe)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install project dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Install Electron packaging & auto-updater packages
+        run: |
+          npm install --no-save --legacy-peer-deps electron-updater
+          npm install -D --no-save --legacy-peer-deps electron electron-builder
+
+      - name: Build web frontend & backend server
+        run: |
+          npm run build
+          npm run build:server
+
+      - name: Package & publish Windows installers to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          node -e "const fs=require('fs');const [owner,repo]=process.env.GITHUB_REPOSITORY.split('/');const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));pkg.build=pkg.build||{};pkg.build.publish=[{provider:'github',owner,repo,releaseType:'release'}];fs.writeFileSync('package.json',JSON.stringify(pkg,null,2));console.log('Target:',owner+'/'+repo);"
+          npx electron-builder --win --publish always
