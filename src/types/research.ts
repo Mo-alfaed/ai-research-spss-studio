@@ -88,6 +88,7 @@ export interface StudioSettings {
 }
 
 export const APP_VERSION = '1.0.0';
+export const DEFAULT_GITHUB_REPO = 'Mo-alfaed/ai-research-spss-studio';
 
 export interface UpdaterStatusPayload {
   state: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';

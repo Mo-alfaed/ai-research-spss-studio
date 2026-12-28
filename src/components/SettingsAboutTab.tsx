@@ -15,6 +15,7 @@ import {
 import {
   APP_VERSION,
   DEFAULT_APPS_SCRIPT_PROJECT_URL,
+  DEFAULT_GITHUB_REPO,
   OutputLang,
   StudioSettings,
   ThemeMode,
@@ -248,7 +249,7 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
               dir="ltr"
               value={draft.githubRepo}
               onChange={(e) => setDraft({ ...draft, githubRepo: e.target.value })}
-              placeholder="username/ai-research-spss-studio"
+              placeholder={DEFAULT_GITHUB_REPO}
               className={`${inputCls} font-mono text-xs`}
             />
           </div>
@@ -296,7 +297,7 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
                   theme: 'light',
                   webhookUrl: '',
                   appsScriptProjectUrl: DEFAULT_APPS_SCRIPT_PROJECT_URL,
-                  githubRepo: '',
+                  githubRepo: DEFAULT_GITHUB_REPO,
                   updateUrl: '',
                 });
               }}

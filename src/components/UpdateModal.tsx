@@ -121,7 +121,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 dir="ltr"
                 value={repoDraft}
                 onChange={(e) => setRepoDraft(e.target.value)}
-                placeholder="username/ai-research-spss-studio"
+                placeholder="Mo-alfaed/ai-research-spss-studio"
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-900 placeholder-slate-400 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc] dark:placeholder-[#6e7681]"
               />
             </div>

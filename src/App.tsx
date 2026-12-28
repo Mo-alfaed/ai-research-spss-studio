@@ -30,6 +30,7 @@ import {
   DataColumn,
   DataRow,
   DEFAULT_APPS_SCRIPT_PROJECT_URL,
+  DEFAULT_GITHUB_REPO,
   OutputLang,
   ReliabilitySummary,
   StudioSettings,
@@ -58,7 +59,7 @@ const DEFAULT_SETTINGS: StudioSettings = {
   theme: 'light',
   webhookUrl: '',
   appsScriptProjectUrl: DEFAULT_APPS_SCRIPT_PROJECT_URL,
-  githubRepo: '',
+  githubRepo: DEFAULT_GITHUB_REPO,
   updateUrl: '',
 };
 
@@ -227,6 +228,7 @@ export default function App() {
           theme: parsed.theme === 'dark' ? 'dark' : 'light',
           appsScriptProjectUrl:
             parsed.appsScriptProjectUrl || DEFAULT_APPS_SCRIPT_PROJECT_URL,
+          githubRepo: parsed.githubRepo || DEFAULT_GITHUB_REPO,
         };
       }
     } catch {
