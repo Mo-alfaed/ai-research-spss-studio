@@ -3,7 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('studioUpdater', {
   isDesktop: true,
   getVersion: () => ipcRenderer.invoke('updater:get-version'),
-  checkForUpdates: (githubRepo) => ipcRenderer.invoke('updater:check', githubRepo),
+  checkForUpdates: (githubRepo, autoDownload) =>
+    ipcRenderer.invoke('updater:check', githubRepo, Boolean(autoDownload)),
   downloadUpdate: () => ipcRenderer.invoke('updater:download'),
   quitAndInstall: () => ipcRenderer.invoke('updater:install'),
   onStatus: (callback) => {

@@ -7,14 +7,16 @@ import {
   ReliabilityItemRow,
   ReliabilitySummary,
 } from '../types/research';
-import { calcMeanSD, cronbachAlpha, pearsonCorr } from '../utils/statsMath';
+import { calcMeanSD, cronbachAlpha, mcdonaldOmega, pearsonCorr } from '../utils/statsMath';
 
 interface ReliabilityTabProps {
   columns: DataColumn[];
   rows: DataRow[];
   reliability: ReliabilitySummary | null;
+  uiLang?: OutputLang;
   outputLang: OutputLang;
   onSetReliability: (summary: ReliabilitySummary) => void;
+  onLogAudit?: (module: string, action: string, details: string, bumpVersion?: boolean) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
 }
 
@@ -22,11 +24,13 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
   columns,
   rows,
   reliability,
+  uiLang,
   outputLang,
   onSetReliability,
+  onLogAudit,
   onNotify,
 }) => {
-  const isAR = outputLang === 'AR';
+  const isAR = (uiLang ?? outputLang) === 'AR';
   const numericCols = columns.filter((c) => c.type === 'numeric');
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [prefixFilter, setPrefixFilter] = useState('');
@@ -108,6 +112,7 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
     }
 
     const alpha = cronbachAlpha(completeMatrix);
+    const omega = mcdonaldOmega(completeMatrix);
     let rating = 'Low / Unacceptable (α < .60)';
     if (alpha >= 0.9) rating = 'Excellent (α ≥ .90)';
     else if (alpha >= 0.8) rating = 'Good (.80 ≤ α < .90)';
@@ -136,6 +141,8 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
         n: st.n,
         mean: st.mean,
         sd: st.sd,
+        median: st.median,
+        iqr: st.iqr,
         min: st.min,
         max: st.max,
         correctedItemTotalR,
@@ -145,6 +152,7 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
 
     const summary: ReliabilitySummary = {
       alpha,
+      omega,
       rating,
       k: selectedItems.length,
       n: completeMatrix.length,
@@ -154,10 +162,17 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
     };
 
     onSetReliability(summary);
+    const omegaText = Number.isFinite(omega) ? omega.toFixed(3) : '—';
+    onLogAudit?.(
+      'Reliability',
+      isAR ? 'فحص الثبات (ألفا وأوميغا)' : 'Scale Reliability (Alpha & Omega)',
+      `k=${selectedItems.length} items, N=${completeMatrix.length}: alpha=${alpha.toFixed(3)}, omega=${omegaText}.`,
+      false
+    );
     onNotify(
       isAR
-        ? `معامل كرونباخ ألفا = ${alpha.toFixed(3)} · ${formatRating(alpha)}`
-        : `Cronbach's Alpha = ${alpha.toFixed(3)} · ${rating}`,
+        ? `معامل كرونباخ α = ${alpha.toFixed(3)} · أوميغا ω = ${omegaText}`
+        : `Cronbach's α = ${alpha.toFixed(3)} · McDonald's ω = ${omegaText}`,
       'success'
     );
   };
@@ -256,7 +271,7 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
           <div className="text-xs text-slate-500 dark:text-[#8b949e]">
             {isAR ? 'معامل كرونباخ ألفا (α)' : "Cronbach's Alpha (α)"}
@@ -282,6 +297,28 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
               : isAR
                 ? 'اختر بندين فأكثر'
                 : 'Select ≥ 2 items'}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
+          <div className="text-xs text-slate-500 dark:text-[#8b949e]">
+            {isAR ? 'معامل ماكدونالد أوميغا (ω)' : "McDonald's Omega (ω)"}
+          </div>
+          <div
+            className={`mt-1 font-mono text-2xl font-bold tabular-nums ${
+              !reliability || !Number.isFinite(reliability.omega)
+                ? 'text-slate-900 dark:text-[#f0f6fc]'
+                : reliability.omega >= 0.8
+                  ? 'text-emerald-700 dark:text-[#56d364]'
+                  : reliability.omega >= 0.7
+                    ? 'text-sky-700 dark:text-[#79c0ff]'
+                    : 'text-amber-700 dark:text-[#e3b341]'
+            }`}
+          >
+            {reliability && Number.isFinite(reliability.omega) ? reliability.omega.toFixed(3) : '—'}
+          </div>
+          <div className="mt-1 text-xs text-slate-500 dark:text-[#6e7681]">
+            {isAR ? 'الاتساق العاملي الأحادي' : 'Factor-based internal consistency'}
           </div>
         </div>
 
@@ -336,6 +373,9 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
                   SD
                 </th>
                 <th className="border-b border-slate-200 px-3 py-2.5 text-end font-semibold text-slate-800 dark:border-[#30363d] dark:text-[#f0f6fc]">
+                  {isAR ? 'الوسيط (IQR)' : 'Mdn (IQR)'}
+                </th>
+                <th className="border-b border-slate-200 px-3 py-2.5 text-end font-semibold text-slate-800 dark:border-[#30363d] dark:text-[#f0f6fc]">
                   Min
                 </th>
                 <th className="border-b border-slate-200 px-3 py-2.5 text-end font-semibold text-slate-800 dark:border-[#30363d] dark:text-[#f0f6fc]">
@@ -352,7 +392,7 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
             <tbody>
               {!reliability ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500 dark:text-[#8b949e]">
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-500 dark:text-[#8b949e]">
                     {isAR
                       ? 'اختر بنود المقياس واضغط "حساب α والوصفي".'
                       : 'Select scale items and click "Compute α & Descriptives".'}
@@ -375,6 +415,9 @@ export const ReliabilityTab: React.FC<ReliabilityTabProps> = ({
                     </td>
                     <td className="px-3 py-2.5 text-end font-mono tabular-nums text-slate-800 dark:text-[#f0f6fc]">
                       {ir.sd.toFixed(2)}
+                    </td>
+                    <td dir="ltr" className="px-3 py-2.5 text-end font-mono tabular-nums text-slate-700 dark:text-[#c9d1d9]">
+                      {ir.median.toFixed(2)} ({ir.iqr.toFixed(2)})
                     </td>
                     <td className="px-3 py-2.5 text-end font-mono tabular-nums text-slate-500 dark:text-[#8b949e]">
                       {ir.min.toFixed(2)}

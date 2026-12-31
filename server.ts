@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -10,6 +11,70 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = 'gemini-4-hydrogen';
+
+// Server-side in-memory HMAC session secret (never written to client or .env.example)
+const SESSION_SIGNING_KEY = crypto.randomBytes(32);
+
+interface ServerOwnerRecord {
+  ownerEmail: string;
+  salt: string;
+  hash: string;
+}
+
+let claimedOwnerRecord: ServerOwnerRecord | null = null;
+let serverOwnerVault: {
+  appsScriptProjectUrl: string;
+  webhookUrl: string;
+  privateLinks: Array<{ id: string; label: string; url: string; category: string; addedAt: string }>;
+} = {
+  appsScriptProjectUrl: '',
+  webhookUrl: '',
+  privateLinks: [],
+};
+
+function hashScrypt(password: string, salt: string): string {
+  return crypto.scryptSync(password, salt, 64).toString('hex');
+}
+
+function constantTimeEqualHex(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'hex');
+  const bufB = Buffer.from(b, 'hex');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function createOwnerToken(ownerEmail: string): string {
+  const payload = Buffer.from(
+    JSON.stringify({ email: ownerEmail, role: 'owner', exp: Date.now() + 12 * 60 * 60 * 1000 })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SIGNING_KEY).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifyOwnerToken(authHeader?: string): { email: string; role: string } | null {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SIGNING_KEY)
+    .update(payload)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      email: string;
+      role: string;
+      exp: number;
+    };
+    if (parsed.exp < Date.now() || parsed.role !== 'owner') return null;
+    return { email: parsed.email, role: parsed.role };
+  } catch {
+    return null;
+  }
+}
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -74,6 +139,94 @@ async function startServer() {
         process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
       ),
     });
+  });
+
+  // Owner Security & Private Vault Routes
+  app.get('/api/owner/status', (_req, res) => {
+    const envPass = process.env.ADMIN_OWNER_PASSCODE?.trim();
+    res.json({
+      configured: Boolean(envPass || claimedOwnerRecord),
+      mode: envPass ? 'env' : claimedOwnerRecord ? 'claimed' : 'unclaimed',
+    });
+  });
+
+  app.post('/api/owner/claim', (req, res) => {
+    const envPass = process.env.ADMIN_OWNER_PASSCODE?.trim();
+    if (envPass || claimedOwnerRecord) {
+      res.status(409).json({ error: 'Owner passcode is already configured.' });
+      return;
+    }
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    const ownerEmail =
+      typeof req.body?.email === 'string' && req.body.email.trim()
+        ? req.body.email.trim().toLowerCase()
+        : 'alfaed.mocha@gmail.com';
+    if (passcode.length < 6) {
+      res.status(400).json({ error: 'Owner passcode must be at least 6 characters.' });
+      return;
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    claimedOwnerRecord = {
+      ownerEmail,
+      salt,
+      hash: hashScrypt(passcode, salt),
+    };
+    res.json({ ok: true, token: createOwnerToken(ownerEmail) });
+  });
+
+  app.post('/api/owner/login', (req, res) => {
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    const email =
+      typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'alfaed.mocha@gmail.com';
+    const envPass = process.env.ADMIN_OWNER_PASSCODE?.trim();
+    if (envPass) {
+      const a = Buffer.from(passcode);
+      const b = Buffer.from(envPass);
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        res.status(401).json({ error: 'Invalid owner credentials.' });
+        return;
+      }
+      res.json({ ok: true, token: createOwnerToken(email) });
+      return;
+    }
+    if (!claimedOwnerRecord) {
+      res.status(404).json({ error: 'Owner account not claimed yet.' });
+      return;
+    }
+    const candidateHash = hashScrypt(passcode, claimedOwnerRecord.salt);
+    if (!constantTimeEqualHex(candidateHash, claimedOwnerRecord.hash)) {
+      res.status(401).json({ error: 'Invalid owner credentials.' });
+      return;
+    }
+    res.json({ ok: true, token: createOwnerToken(claimedOwnerRecord.ownerEmail) });
+  });
+
+  app.get('/api/owner/vault', (req, res) => {
+    const verified = verifyOwnerToken(req.headers.authorization);
+    if (!verified) {
+      res.status(403).json({ error: 'Owner authentication required.' });
+      return;
+    }
+    res.json(serverOwnerVault);
+  });
+
+  app.post('/api/owner/vault', (req, res) => {
+    const verified = verifyOwnerToken(req.headers.authorization);
+    if (!verified) {
+      res.status(403).json({ error: 'Owner authentication required.' });
+      return;
+    }
+    const body = req.body ?? {};
+    const appsScriptProjectUrl =
+      typeof body.appsScriptProjectUrl === 'string' ? body.appsScriptProjectUrl.trim() : '';
+    const webhookUrl = typeof body.webhookUrl === 'string' ? body.webhookUrl.trim() : '';
+    const privateLinks = Array.isArray(body.privateLinks) ? body.privateLinks : [];
+    serverOwnerVault = {
+      appsScriptProjectUrl,
+      webhookUrl,
+      privateLinks: privateLinks.slice(0, 50),
+    };
+    res.json({ ok: true });
   });
 
   // 1. Parse Questionnaire into Google Form JSON Schema

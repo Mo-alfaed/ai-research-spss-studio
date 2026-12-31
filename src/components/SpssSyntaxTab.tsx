@@ -16,6 +16,7 @@ interface SpssSyntaxTabProps {
   columns: DataColumn[];
   auditResults: AuditResultRow[];
   researcherName: string;
+  uiLang?: OutputLang;
   outputLang: OutputLang;
   objectives: string;
   onChangeObjectives: (val: string) => void;
@@ -36,12 +37,13 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
   columns,
   auditResults,
   researcherName,
+  uiLang,
   outputLang,
   objectives,
   onChangeObjectives,
   onNotify,
 }) => {
-  const isAR = outputLang === 'AR';
+  const isAR = (uiLang ?? outputLang) === 'AR';
   const [subTab, setSubTab] = useState<'objectives' | 'theory'>('objectives');
   const [theory, setTheory] = useState('');
   const [syntaxCode, setSyntaxCode] = useState(() => buildBaseSyntax(columns, researcherName));

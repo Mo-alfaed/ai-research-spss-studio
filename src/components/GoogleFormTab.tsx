@@ -14,16 +14,18 @@ import {
   X,
 } from 'lucide-react';
 import {
-  DEFAULT_APPS_SCRIPT_PROJECT_URL,
   GOOGLE_APPS_SCRIPT_CODE,
   OutputLang,
   ParsedFormQuestion,
   ParsedFormSchema,
 } from '../types/research';
+import { isSafeHttpUrl } from '../utils/securityVault';
 
 interface GoogleFormTabProps {
   webhookUrl: string;
   appsScriptProjectUrl: string;
+  canAccessPrivateLinks: boolean;
+  uiLang?: OutputLang;
   outputLang: OutputLang;
   onOpenAppsScript: () => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
@@ -32,11 +34,15 @@ interface GoogleFormTabProps {
 export const GoogleFormTab: React.FC<GoogleFormTabProps> = ({
   webhookUrl,
   appsScriptProjectUrl,
+  canAccessPrivateLinks,
+  uiLang,
   outputLang,
   onOpenAppsScript,
   onNotify,
 }) => {
-  const isAR = outputLang === 'AR';
+  const isAR = (uiLang ?? outputLang) === 'AR';
+  const effectiveWebhook = canAccessPrivateLinks ? webhookUrl : '';
+  const effectiveProjectUrl = canAccessPrivateLinks ? appsScriptProjectUrl : '';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('Academic Research Survey');
   const [description, setDescription] = useState(
@@ -170,11 +176,15 @@ export const GoogleFormTab: React.FC<GoogleFormTabProps> = ({
   };
 
   const handleDeployForm = async () => {
-    if (!webhookUrl.trim()) {
+    if (!effectiveWebhook.trim()) {
       onNotify(
         isAR
-          ? 'اضبط رابط Google Apps Script Webhook في مركز Apps Script أو الإعدادات أولاً.'
-          : 'Configure your Google Apps Script Webhook URL in Apps Script Hub or Settings first.',
+          ? canAccessPrivateLinks
+            ? 'اضبط رابط Google Apps Script Webhook في خزنة المالك أو الإعدادات أولاً.'
+            : 'روابط التكامل محصورة على المالك فقط ولا تملك صلاحية النشر عبرها.'
+          : canAccessPrivateLinks
+            ? 'Configure your Google Apps Script Webhook URL in Owner Vault or Settings first.'
+            : 'Webhook deployment uses Owner private links which are restricted.',
         'error'
       );
       return;
@@ -195,7 +205,7 @@ export const GoogleFormTab: React.FC<GoogleFormTabProps> = ({
       const resp = await fetch('/api/webhook/google-form', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ webhookUrl: webhookUrl.trim(), payload: parsed }),
+        body: JSON.stringify({ webhookUrl: effectiveWebhook.trim(), payload: parsed }),
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || 'Webhook deployment failed.');
@@ -250,15 +260,17 @@ export const GoogleFormTab: React.FC<GoogleFormTabProps> = ({
             <Workflow className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             {isAR ? 'مركز Apps Script' : 'Apps Script Hub'}
           </button>
-          <a
-            href={appsScriptProjectUrl || DEFAULT_APPS_SCRIPT_PROJECT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:bg-sky-500/20 whitespace-nowrap"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            {isAR ? 'فتح محرر المشروع' : 'Open Project Editor'}
-          </a>
+          {canAccessPrivateLinks && isSafeHttpUrl(effectiveProjectUrl) && (
+            <a
+              href={effectiveProjectUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300 dark:hover:bg-sky-500/20 whitespace-nowrap"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              {isAR ? 'فتح محرر المشروع' : 'Open Project Editor'}
+            </a>
+          )}
           <button type="button" onClick={() => setShowGasModal(true)} className={btnSecondary}>
             <Code2 className="h-4 w-4 text-sky-600 dark:text-[#79c0ff]" />
             {isAR ? 'عرض كود السكربت' : 'View Script Code'}
@@ -519,15 +531,17 @@ export const GoogleFormTab: React.FC<GoogleFormTabProps> = ({
                   <Copy className="h-3.5 w-3.5" />
                   {isAR ? 'نسخ السكربت' : 'Copy Script'}
                 </button>
-                <a
-                  href={appsScriptProjectUrl || DEFAULT_APPS_SCRIPT_PROJECT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a7f37] px-4 py-2 text-xs font-semibold text-white hover:bg-[#156d2e]"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  {isAR ? 'فتح مشروع Apps Script' : 'Open Apps Script Project'}
-                </a>
+                {canAccessPrivateLinks && isSafeHttpUrl(effectiveProjectUrl) && (
+                  <a
+                    href={effectiveProjectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a7f37] px-4 py-2 text-xs font-semibold text-white hover:bg-[#156d2e]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    {isAR ? 'فتح مشروع Apps Script' : 'Open Apps Script Project'}
+                  </a>
+                )}
               </div>
             </div>
           </div>

@@ -92,7 +92,7 @@ function initAutoUpdater() {
 function registerUpdaterIpc() {
   ipcMain.handle('updater:get-version', () => app.getVersion());
 
-  ipcMain.handle('updater:check', async (_event, githubRepo) => {
+  ipcMain.handle('updater:check', async (_event, githubRepo, autoDownload) => {
     const updater = initAutoUpdater();
     if (!updater) {
       return {
@@ -101,6 +101,8 @@ function registerUpdaterIpc() {
         message: 'electron-updater is not installed in this build.',
       };
     }
+
+    updater.autoDownload = Boolean(autoDownload);
 
     if (!app.isPackaged) {
       return {
@@ -209,8 +211,8 @@ async function createWindow() {
     height: 920,
     minWidth: 1024,
     minHeight: 700,
-    title: 'AI Research & SPSS Studio — Mohammed Al-Faed',
-    backgroundColor: '#f4f6f9',
+    title: 'Alfaed State lab — Mohammed Al-Faed',
+    backgroundColor: '#f8fafc',
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

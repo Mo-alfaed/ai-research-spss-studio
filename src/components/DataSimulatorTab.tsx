@@ -9,6 +9,7 @@ import {
 
 interface DataSimulatorTabProps {
   simN: number;
+  uiLang?: OutputLang;
   outputLang: OutputLang;
   onChangeSimN: (n: number) => void;
   onGenerateDataset: (columns: DataColumn[], rows: DataRow[]) => void;
@@ -34,12 +35,13 @@ const DEFAULT_QUEUE: SimVariableDef[] = [
 
 export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
   simN,
+  uiLang,
   outputLang,
   onChangeSimN,
   onGenerateDataset,
   onNotify,
 }) => {
-  const isAR = outputLang === 'AR';
+  const isAR = (uiLang ?? outputLang) === 'AR';
   const schemaInputRef = useRef<HTMLInputElement>(null);
   const [design, setDesign] = useState<StudyDesignType>('mixed');
   const [builderTab, setBuilderTab] = useState<'categorical' | 'continuous' | 'likert'>('categorical');

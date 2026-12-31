@@ -1,0 +1,13 @@
+{
+  "appId": "com.alfaed.statelab",
+  "appName": "Alfaed State lab",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0b1120"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

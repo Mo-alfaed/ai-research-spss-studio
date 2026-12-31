@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
-import { BookOpen, Copy, FileText, Loader2, Sparkles } from 'lucide-react';
+import { BookOpen, Copy, FileText, Loader2, Printer, Sparkles } from 'lucide-react';
 import {
+  AuditLogEntry,
   AuditResultRow,
   DataColumn,
   DataRow,
   OutputLang,
+  PinnedAnalysisResult,
   ReliabilitySummary,
+  ResearchProjectMeta,
 } from '../types/research';
 import {
   buildDatasetStatsContext,
   buildOfflineApaReport,
+  exportMethodologyDocx,
   exportReportToDocx,
 } from '../utils/datasetHelpers';
 
@@ -18,8 +22,13 @@ interface ApaReporterTabProps {
   rows: DataRow[];
   auditResults: AuditResultRow[];
   reliability: ReliabilitySummary | null;
+  pinnedAnalyses: PinnedAnalysisResult[];
+  projectMeta: ResearchProjectMeta;
+  auditLog: AuditLogEntry[];
   objectives: string;
+  uiLang?: OutputLang;
   outputLang: OutputLang;
+  onPrintPdf: (reportText: string) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
 }
 
@@ -28,12 +37,18 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
   rows,
   auditResults,
   reliability,
+  pinnedAnalyses,
+  projectMeta,
+  auditLog,
   objectives,
+  uiLang,
   outputLang,
+  onPrintPdf,
   onNotify,
 }) => {
-  const isAR = outputLang === 'AR';
-  const [title, setTitle] = useState('Chapter 4: Results');
+  const isAR = (uiLang ?? outputLang) === 'AR';
+  const isOutputAR = outputLang === 'AR';
+  const [title, setTitle] = useState(isOutputAR ? 'الفصل الرابع: النتائج' : 'Chapter 4: Results');
   const [extraStats, setExtraStats] = useState('');
   const [reportText, setReportText] = useState('');
   const [isDrafting, setIsDrafting] = useState(false);
@@ -41,14 +56,21 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
   const handleDraftAI = async () => {
     setIsDrafting(true);
     try {
-      const ctx = buildDatasetStatsContext(columns, rows, auditResults, reliability);
+      const ctx = buildDatasetStatsContext(
+        columns,
+        rows,
+        auditResults,
+        reliability,
+        pinnedAnalyses,
+        projectMeta
+      );
       const resp = await fetch('/api/gemini/apa-report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title,
           statsSummary: ctx.summaryText,
-          objectives,
+          objectives: objectives || projectMeta.researchQuestions,
           extraStats,
           outputLang,
         }),
@@ -70,11 +92,11 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
   };
 
   const handleDraftOffline = () => {
-    if (!rows.length) {
+    if (!rows.length && !pinnedAnalyses.length) {
       onNotify(
         isAR
-          ? 'حمّل بيانات أو قم بمحاكاة بيانات أولاً لإنشاء جداول APA الوصفية.'
-          : 'Load or simulate a dataset first to generate descriptive APA tables.',
+          ? 'حمّل بيانات أو ثبت نتائج تحليل أولاً لإنشاء جداول APA الوصفية.'
+          : 'Load a dataset or pin analyses first to generate APA tables.',
         'warning'
       );
       return;
@@ -86,11 +108,13 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
       columns,
       rows,
       auditResults,
-      reliability
+      reliability,
+      pinnedAnalyses,
+      projectMeta
     );
     setReportText(text);
     onNotify(
-      isAR ? 'تم توليد ملخص APA 7 الفوري.' : 'Generated instant APA 7th numerical summary.',
+      isAR ? 'تم توليد ملخص APA 7 الفوري شاملاً النتائج المثبتة.' : 'Generated instant APA 7th summary including pinned results.',
       'success'
     );
   };
@@ -106,14 +130,44 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
       return;
     }
     try {
-      await exportReportToDocx(reportText, outputLang);
+      await exportReportToDocx(reportText, outputLang, 'Results_Chapter');
       onNotify(
-        isAR ? 'تم تصدير مستند Word (.docx) بنجاح.' : 'Exported formatted APA 7th Word document (.docx).',
+        isAR ? 'تم تصدير مستند Word (Results_Chapter.docx) بنجاح.' : 'Exported Results_Chapter.docx.',
         'success'
       );
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Word export failed.', 'error');
     }
+  };
+
+  const handleExportMethodologyDocx = async () => {
+    try {
+      await exportMethodologyDocx(projectMeta, auditLog, pinnedAnalyses, columns, rows, outputLang);
+      onNotify(
+        isAR ? 'تم تصدير تقرير المنهجية (Analysis_Methodology.docx).' : 'Exported Analysis_Methodology.docx.',
+        'success'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Methodology export failed.', 'error');
+    }
+  };
+
+  const handleExportPdf = () => {
+    const content =
+      reportText.trim() ||
+      buildOfflineApaReport(
+        title,
+        extraStats,
+        outputLang,
+        columns,
+        rows,
+        auditResults,
+        reliability,
+        pinnedAnalyses,
+        projectMeta
+      );
+    if (!content.trim()) return;
+    onPrintPdf(content);
   };
 
   return (
@@ -125,12 +179,12 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-[#f0f6fc]">
-              {isAR ? 'منشئ تقارير النتائج APA 7 (تصدير Word)' : 'APA 7th Results Reporter (Word Export)'}
+              {isAR ? 'منشئ تقارير النتائج APA 7 (Word و PDF)' : 'APA 7th Results & Deliverables Reporter'}
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-[#8b949e]">
               {isAR
-                ? 'أعد مسودة جاهزة للنشر لـ "الفصل الرابع: النتائج" بالعربية أو الإنجليزية مع جداول APA 7 وأوصاف رقمية موضوعية.'
-                : 'Draft a publication-ready "Chapter 4: Results" section in Arabic or English with titled APA 7th tables and strictly objective numerical descriptions.'}
+                ? 'أعد مسودة "الفصل الرابع: النتائج" بالعربية أو الإنجليزية مدمجة بالنتائج المثبتة، وصدّر مستندات Word و PDF.'
+                : 'Draft publication-ready "Chapter 4: Results" in Arabic or English integrating pinned statistical tables, and export to Word or PDF.'}
             </p>
           </div>
         </div>
@@ -165,10 +219,26 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
           <button
             type="button"
             onClick={handleExportDocx}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1a7f37] px-4 py-2 text-sm font-semibold text-white hover:bg-[#156d2e] dark:bg-[#238636] dark:hover:bg-[#2ea043] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1a7f37] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#156d2e] dark:bg-[#238636] dark:hover:bg-[#2ea043] whitespace-nowrap cursor-pointer"
           >
             <FileText className="h-4 w-4" />
-            {isAR ? 'تصدير Word (.docx)' : 'Export to Word (.docx)'}
+            {isAR ? 'Results_Chapter.docx' : 'Export Word (.docx)'}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportMethodologyDocx}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] whitespace-nowrap cursor-pointer"
+          >
+            <FileText className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            {isAR ? 'منهجية التحليل (.docx)' : 'Methodology (.docx)'}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/10 dark:text-rose-300 whitespace-nowrap cursor-pointer"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            {isAR ? 'Results_Final.pdf' : 'Print / PDF'}
           </button>
         </div>
       </div>
@@ -248,14 +318,14 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
             rows={17}
             value={reportText}
             onChange={(e) => setReportText(e.target.value)}
-            dir={isAR ? 'rtl' : 'ltr'}
+            dir={isOutputAR ? 'rtl' : 'ltr'}
             placeholder={
               isAR
                 ? 'اضغط "صياغة الفصل الرابع (AI)" أو "ملخص APA فوري" لإنشاء تقرير النتائج...'
                 : "Click 'Draft Chapter 4 (AI)' or 'Instant APA Summary' to generate your APA 7th edition results section..."
             }
             className={`mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#090d13] dark:text-[#e6edf3] dark:placeholder-[#6e7681] ${
-              isAR ? 'font-ar text-right' : ''
+              isOutputAR ? 'font-ar text-right' : ''
             }`}
           />
         </div>

@@ -4,17 +4,19 @@ import { OutputLang } from '../types/research';
 import { computeSampleSize, SampleDesignKey, SampleSizeParams } from '../utils/sampleSize';
 
 interface SampleSizeTabProps {
+  uiLang?: OutputLang;
   outputLang: OutputLang;
   onSendNToSimulator: (n: number) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
 }
 
 export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
+  uiLang,
   outputLang,
   onSendNToSimulator,
   onNotify,
 }) => {
-  const isAR = outputLang === 'AR';
+  const isAR = (uiLang ?? outputLang) === 'AR';
   const [params, setParams] = useState<SampleSizeParams>({
     design: 'prevalence',
     confidence: 0.95,
