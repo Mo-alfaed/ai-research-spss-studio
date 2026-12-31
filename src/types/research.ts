@@ -193,7 +193,7 @@ export interface StudioSettings {
 export const BRAND_NAME_EN = 'Alfaed State lab';
 export const BRAND_NAME_AR = 'مختبر الفائد للإحصاء';
 export const OWNER_EMAIL = 'alfaed.mocha@gmail.com';
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.0.4';
 export const DEFAULT_GITHUB_REPO = 'Mo-alfaed/ai-research-spss-studio';
 // Personal Apps Script URL is stored exclusively inside the encrypted Owner Vault (never bundled publicly)
 export const DEFAULT_APPS_SCRIPT_PROJECT_URL = '';

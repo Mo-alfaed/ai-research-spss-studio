@@ -1,7 +1,7 @@
 {
   "name": "alfaed-state-lab",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Alfaed State lab — Academic Research & SPSS Statistical Analysis Studio",
   "author": "Mohammed Al-Faed",
   "type": "module",
@@ -15,6 +15,7 @@
     "dist:win:publish": "npm run build && npm run build:server && electron-builder --win --publish always",
     "android:init": "npm run build && npx cap add android",
     "android:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run build && npx cap sync android && node -e \"const {execSync}=require('child_process');execSync(process.platform==='win32'?'gradlew.bat assembleDebug':'./gradlew assembleDebug',{cwd:'android',stdio:'inherit'});\"",
     "preview": "vite preview",
     "clean": "rm -rf dist dist-server release server.js",
     "lint": "tsc --noEmit"

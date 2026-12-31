@@ -1,0 +1,105 @@
+name: Build & Release Android App (.apk)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install project dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Install Capacitor & Android runtime
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+
+      - name: Build web assets for Android
+        run: npm run build
+
+      - name: Generate native Android project
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure Android version & launcher icons
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const ver = (pkg.version || "1.0.4").replace(/^v/i, "");
+            const parts = ver.split(".").map((n) => parseInt(n, 10) || 0);
+            const code = (parts[0] || 1) * 10000 + (parts[1] || 0) * 100 + (parts[2] || 0);
+            const gradlePath = "android/app/build.gradle";
+            if (fs.existsSync(gradlePath)) {
+              let gradle = fs.readFileSync(gradlePath, "utf8");
+              gradle = gradle.replace(/versionCode\s+\d+/, "versionCode " + code);
+              gradle = gradle.replace(/versionName\s+"[^"]+"/, "versionName \"" + ver + "\"");
+              fs.writeFileSync(gradlePath, gradle);
+              console.log("Configured Android version:", ver, "code:", code);
+            }
+          '
+          if [ -f "public/pwa-512x512.png" ]; then
+            for dir in android/app/src/main/res/mipmap-*; do
+              [ -d "$dir" ] && cp -f public/pwa-512x512.png "$dir/ic_launcher.png" && cp -f public/pwa-512x512.png "$dir/ic_launcher_round.png" || true
+            done
+          fi
+
+      - name: Build installable Android APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cd ..
+          mkdir -p release
+          VER=$(node -p "require('./package.json').version")
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release/Alfaed-State-lab-${VER}.apk"
+          ls -lh release/
+
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          APK_FILE=$(ls release/*.apk | head -n 1)
+          for attempt in 1 2 3; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$APK_FILE" --clobber && break
+            else
+              gh release create "$TAG" "$APK_FILE" --title "Alfaed State lab $TAG" --notes "Desktop & Android Release $TAG" && break
+            fi
+            sleep 4
+          done
+
+      - name: Upload APK as workflow artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: release/*.apk
+          if-no-files-found: fail
