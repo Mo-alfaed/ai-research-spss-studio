@@ -17,6 +17,7 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
   onNotify,
 }) => {
   const isAR = (uiLang ?? outputLang) === 'AR';
+  const isOutputAR = outputLang === 'AR';
   const [params, setParams] = useState<SampleSizeParams>({
     design: 'prevalence',
     confidence: 0.95,
@@ -52,8 +53,8 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
   };
 
   const inputCls =
-    'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc]';
-  const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-[#8b949e]';
+    'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400';
   const ArrowIcon = isAR ? ArrowLeft : ArrowRight;
 
   return (
@@ -64,10 +65,10 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
             <Calculator className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-[#f0f6fc]">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               {isAR ? 'حاسبة حجم العينة العلمية' : 'Scientific Sample Size Calculator'}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-[#8b949e]">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {isAR
                 ? 'احسب حجم العينة لـ 5 تصاميم إحصائية مع تعديل أثر التصميم العنقودي (DEFF) ومعدل التسرب.'
                 : 'Calculate sample sizes across 5 statistical study designs with Cluster Design Effect (DEFF) and attrition adjustments.'}
@@ -78,7 +79,7 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
         <button
           type="button"
           onClick={() => onSendNToSimulator(result.finalN)}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#1a7f37] px-4 py-2 text-sm font-semibold text-white hover:bg-[#156d2e] dark:bg-[#238636] dark:hover:bg-[#2ea043] whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 whitespace-nowrap shrink-0 cursor-pointer"
         >
           {isAR
             ? `إرسال N (${result.finalN}) للمحاكي`
@@ -89,14 +90,14 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Parameters */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-          <h2 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900 dark:border-[#21262d] dark:text-[#f0f6fc]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+          <h2 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
             {isAR ? 'تصميم الدراسة والمعاملات الإحصائية' : 'Study Design & Statistical Parameters'}
           </h2>
 
           <div className="mt-4 space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-[#8b949e]">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-400">
                 {isAR ? 'التصميم الإحصائي للدراسة' : 'Statistical Study Design'}
               </label>
               <select
@@ -330,8 +331,8 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
               </div>
             )}
 
-            <div className="border-t border-slate-100 pt-4 dark:border-[#21262d]">
-              <div className="mb-2.5 text-xs font-semibold text-blue-700 dark:text-[#79c0ff]">
+            <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div className="mb-2.5 text-xs font-semibold text-blue-700 dark:text-blue-400">
                 {isAR
                   ? 'أثر التصميم العنقودي (DEFF = 1 + (m − 1) × ICC) ومعدل التسرب'
                   : 'Cluster Design Effect (DEFF = 1 + (m − 1) × ICC) & Attrition Buffer'}
@@ -383,36 +384,36 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
 
         {/* Results & Methodology Paragraph */}
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-[#21262d]">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'تفاصيل حجم العينة المحسوب' : 'Calculated Sample Size Breakdown'}
               </h2>
-              <span className="font-mono text-xs text-blue-700 tabular-nums dark:text-[#79c0ff]">
+              <span className="font-mono text-xs text-blue-700 tabular-nums dark:text-blue-400">
                 DEFF = {result.deff.toFixed(2)}
               </span>
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-[#30363d] dark:bg-[#0d1117]">
-                <div className="text-xs text-slate-600 dark:text-[#8b949e]">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="text-xs text-slate-600 dark:text-slate-400">
                   {isAR ? 'العينة الأساسية (n₀ / FPC)' : 'Base Sample (n₀ / FPC)'}
                 </div>
-                <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-[#f0f6fc]">
+                <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
                   {result.baseN.toLocaleString()}
                 </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-[#6e7681]">
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-500">
                   {result.baseDetail}
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-[#30363d] dark:bg-[#0d1117]">
-                <div className="text-xs text-slate-600 dark:text-[#8b949e]">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="text-xs text-slate-600 dark:text-slate-400">
                   {isAR ? 'بعد تعديل DEFF' : 'After DEFF'}
                 </div>
-                <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-[#f0f6fc]">
+                <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
                   {result.afterDeff.toLocaleString()}
                 </div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-[#6e7681]">
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-500">
                   {params.clusterM > 1
                     ? `m=${params.clusterM}, ICC=${params.icc}`
                     : isAR
@@ -420,30 +421,30 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
                       : 'No clustering'}
                 </div>
               </div>
-              <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3.5 dark:border-[#238636]/70 dark:bg-[#0d1117]">
-                <div className="text-xs font-semibold text-emerald-700 dark:text-[#56d364]">
+              <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3.5 dark:border-emerald-500/40 dark:bg-emerald-950/25">
+                <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   {isAR ? 'العينة النهائية المطلوبة N' : 'Final Required N'}
                 </div>
-                <div className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums dark:text-[#56d364]">
+                <div className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
                   {result.finalN.toLocaleString()}
                 </div>
-                <div className="mt-1 text-xs text-emerald-800/80 dark:text-[#8b949e]">
+                <div className="mt-1 text-xs text-emerald-800/80 dark:text-slate-400">
                   +{params.attritionPct}% {isAR ? 'احتياطي تسرب' : 'attrition buffer'}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-[#21262d]">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'فقرة المنهجية الأكاديمية جاهزة للنسخ' : 'Academic Methodology Paragraph'} ·{' '}
                 {outputLang}
               </h2>
               <button
                 type="button"
                 onClick={handleCopyParagraph}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {isAR ? 'نسخ الفقرة' : 'Copy Paragraph'}
@@ -453,9 +454,9 @@ export const SampleSizeTab: React.FC<SampleSizeTabProps> = ({
               readOnly
               rows={8}
               value={result.methodologyParagraph}
-              dir={isAR ? 'rtl' : 'ltr'}
-              className={`mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-800 focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc] ${
-                isAR ? 'font-ar text-right' : ''
+              dir={isOutputAR ? 'rtl' : 'ltr'}
+              className={`mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-800 focus:outline-none dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 ${
+                isOutputAR ? 'font-ar text-right' : ''
               }`}
             />
           </div>

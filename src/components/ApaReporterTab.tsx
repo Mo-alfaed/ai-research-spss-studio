@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, Copy, FileText, Loader2, Printer, Sparkles } from 'lucide-react';
 import {
   AuditLogEntry,
@@ -28,6 +28,7 @@ interface ApaReporterTabProps {
   objectives: string;
   uiLang?: OutputLang;
   outputLang: OutputLang;
+  canExportData?: boolean;
   onPrintPdf: (reportText: string) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
 }
@@ -43,6 +44,7 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
   objectives,
   uiLang,
   outputLang,
+  canExportData = true,
   onPrintPdf,
   onNotify,
 }) => {
@@ -52,6 +54,14 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
   const [extraStats, setExtraStats] = useState('');
   const [reportText, setReportText] = useState('');
   const [isDrafting, setIsDrafting] = useState(false);
+
+  useEffect(() => {
+    setTitle((prev) => {
+      if (prev === 'Chapter 4: Results' && isOutputAR) return 'الفصل الرابع: النتائج';
+      if (prev === 'الفصل الرابع: النتائج' && !isOutputAR) return 'Chapter 4: Results';
+      return prev;
+    });
+  }, [isOutputAR]);
 
   const handleDraftAI = async () => {
     setIsDrafting(true);
@@ -119,7 +129,17 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
     );
   };
 
+  const ensureCanExport = (): boolean => {
+    if (canExportData) return true;
+    onNotify(
+      isAR ? 'لا تملك صلاحية تصدير الملفات في هذا الحساب.' : 'Export permission is disabled for this role.',
+      'error'
+    );
+    return false;
+  };
+
   const handleExportDocx = async () => {
+    if (!ensureCanExport()) return;
     if (!reportText.trim()) {
       onNotify(
         isAR
@@ -141,6 +161,7 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
   };
 
   const handleExportMethodologyDocx = async () => {
+    if (!ensureCanExport()) return;
     try {
       await exportMethodologyDocx(projectMeta, auditLog, pinnedAnalyses, columns, rows, outputLang);
       onNotify(
@@ -153,6 +174,7 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
   };
 
   const handleExportPdf = () => {
+    if (!ensureCanExport()) return;
     const content =
       reportText.trim() ||
       buildOfflineApaReport(
@@ -178,10 +200,10 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
             <BookOpen className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-[#f0f6fc]">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               {isAR ? 'منشئ تقارير النتائج APA 7 (Word و PDF)' : 'APA 7th Results & Deliverables Reporter'}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-[#8b949e]">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {isAR
                 ? 'أعد مسودة "الفصل الرابع: النتائج" بالعربية أو الإنجليزية مدمجة بالنتائج المثبتة، وصدّر مستندات Word و PDF.'
                 : 'Draft publication-ready "Chapter 4: Results" in Arabic or English integrating pinned statistical tables, and export to Word or PDF.'}
@@ -194,7 +216,7 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
             type="button"
             disabled={isDrafting}
             onClick={handleDraftAI}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] disabled:opacity-50 dark:hover:bg-[#388bfd] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 whitespace-nowrap cursor-pointer"
           >
             {isDrafting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -212,30 +234,33 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
           <button
             type="button"
             onClick={handleDraftOffline}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer"
           >
             {isAR ? 'ملخص APA فوري' : 'Instant APA Summary'}
           </button>
           <button
             type="button"
+            disabled={!canExportData}
             onClick={handleExportDocx}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1a7f37] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#156d2e] dark:bg-[#238636] dark:hover:bg-[#2ea043] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500 whitespace-nowrap cursor-pointer"
           >
             <FileText className="h-4 w-4" />
             {isAR ? 'Results_Chapter.docx' : 'Export Word (.docx)'}
           </button>
           <button
             type="button"
+            disabled={!canExportData}
             onClick={handleExportMethodologyDocx}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer"
           >
             <FileText className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
             {isAR ? 'منهجية التحليل (.docx)' : 'Methodology (.docx)'}
           </button>
           <button
             type="button"
+            disabled={!canExportData}
             onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/10 dark:text-rose-300 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-500/35 dark:bg-rose-500/10 dark:text-rose-300 whitespace-nowrap cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" />
             {isAR ? 'Results_Final.pdf' : 'Print / PDF'}
@@ -244,31 +269,31 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-[#21262d]">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {isAR ? 'سياق التقرير والإحصاءات الإضافية' : 'Report Context & Additional Statistics'}
             </h2>
-            <span className="font-mono text-xs text-sky-700 dark:text-[#79c0ff]">
+            <span className="font-mono text-xs text-blue-700 dark:text-blue-400">
               {isAR ? 'اللغة' : 'Output'} · {outputLang}
             </span>
           </div>
 
           <div className="mt-4 space-y-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#8b949e]">
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
                 {isAR ? 'عنوان الفصل / القسم' : 'Chapter / Section Heading'}
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-[#8b949e]">
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400">
                 {isAR
                   ? 'نتائج اختبارات استدلالية إضافية (اختياري)'
                   : 'Additional Inferential Test Outputs (Optional)'}
@@ -282,11 +307,11 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
                     ? "اختياري: ألصق مخرجات SPSS الاستدلالية (مثال: Independent t(118) = 4.32, p < .001, Cohen's d = 0.79) لدمجها في التقرير."
                     : "Optional: Paste inferential SPSS values (e.g., Independent t(118) = 4.32, p < .001, Cohen's d = 0.79) to weave alongside live dataset descriptives, frequencies, and reliability."
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc] dark:placeholder-[#6e7681]"
+                className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
               />
             </div>
 
-            <p className="text-xs text-slate-500 dark:text-[#8b949e]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {isAR
                 ? `تُدمج مؤشرات البيانات الحية (${rows.length} حالة، ${columns.length} متغير) ومعامل ألفا ونتائج الاعتدالية تلقائياً داخل التقرير.`
                 : `Live dataset metrics (${rows.length} cases, ${columns.length} variables), Cronbach's Alpha, and Shapiro-Wilk audit outputs are automatically embedded in the prompt.`}
@@ -294,9 +319,9 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-[#21262d]">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {isAR ? 'معاينة مسودة APA 7 (قابلة للتعديل)' : 'APA 7th Draft Preview (Editable)'}
             </h2>
             <button
@@ -307,7 +332,7 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
                   .writeText(reportText)
                   .then(() => onNotify(isAR ? 'تم نسخ مسودة APA.' : 'APA draft copied.', 'success'));
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5" />
               {isAR ? 'نسخ النص' : 'Copy Text'}
@@ -324,7 +349,7 @@ export const ApaReporterTab: React.FC<ApaReporterTabProps> = ({
                 ? 'اضغط "صياغة الفصل الرابع (AI)" أو "ملخص APA فوري" لإنشاء تقرير النتائج...'
                 : "Click 'Draft Chapter 4 (AI)' or 'Instant APA Summary' to generate your APA 7th edition results section..."
             }
-            className={`mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#090d13] dark:text-[#e6edf3] dark:placeholder-[#6e7681] ${
+            className={`mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:placeholder-slate-500 ${
               isOutputAR ? 'font-ar text-right' : ''
             }`}
           />

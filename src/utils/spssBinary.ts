@@ -280,7 +280,7 @@ export function writeSAV(columns: DataColumn[], rows: DataRow[]): ArrayBuffer {
 
   // Header (176 bytes)
   pushFixedStr('$FL2', 4);
-  pushFixedStr('@(#) SPSS DATA FILE - AI Research & SPSS Studio', 60);
+  pushFixedStr('@(#) SPSS DATA FILE - Alfaed State lab', 60);
   pushInt32(2);
   pushInt32(nominalCaseSize);
   pushInt32(0); // uncompressed
@@ -289,7 +289,7 @@ export function writeSAV(columns: DataColumn[], rows: DataRow[]): ArrayBuffer {
   pushFloat64(100.0);
   pushFixedStr('06 Dec 26', 9);
   pushFixedStr('18:00:00', 8);
-  pushFixedStr('Created by AI Research & SPSS Studio (Mohammed Al-Faed)', 64);
+  pushFixedStr('Created by Alfaed State lab (Mohammed Al-Faed)', 64);
   pushBytes(new Uint8Array([0, 0, 0]));
 
   // Variable dictionary records

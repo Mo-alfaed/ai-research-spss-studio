@@ -140,6 +140,8 @@ export interface ResearcherAccount {
   email: string;
   institution?: string;
   specialty?: string;
+  avatar?: string;
+  avatarColor?: string;
   role: UserRole;
   status: AccountStatus;
   permissions: UserPermissions;
@@ -175,6 +177,8 @@ export interface OwnerVaultPayload {
 
 export interface StudioSettings {
   researcherName: string;
+  avatar?: string;
+  avatarColor?: string;
   uiLang: OutputLang;
   outputLang: OutputLang;
   theme: ThemeMode;
@@ -189,7 +193,7 @@ export interface StudioSettings {
 export const BRAND_NAME_EN = 'Alfaed State lab';
 export const BRAND_NAME_AR = 'مختبر الفائد للإحصاء';
 export const OWNER_EMAIL = 'alfaed.mocha@gmail.com';
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
 export const DEFAULT_GITHUB_REPO = 'Mo-alfaed/ai-research-spss-studio';
 // Personal Apps Script URL is stored exclusively inside the encrypted Owner Vault (never bundled publicly)
 export const DEFAULT_APPS_SCRIPT_PROJECT_URL = '';

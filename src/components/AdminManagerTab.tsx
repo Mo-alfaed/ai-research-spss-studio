@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
-  UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -34,6 +33,7 @@ import {
   hasEncryptedOwnerVault,
   isSafeHttpUrl,
 } from '../utils/securityVault';
+import { UserAvatar } from './UserAvatar';
 
 interface AdminManagerTabProps {
   uiLang: OutputLang;
@@ -195,6 +195,14 @@ export const AdminManagerTab: React.FC<AdminManagerTabProps> = ({
   };
 
   const handleResetPasswordSubmit = async (acc: ResearcherAccount) => {
+    if (acc.role === 'owner' && currentUserRole !== 'owner') {
+      onLogSecurity('Attempted Owner Password Reset', 'blocked', acc.email);
+      onNotify(
+        isAR ? 'غير مصرح بتعديل كلمة مرور المالك.' : 'Unauthorized to reset Owner password.',
+        'error'
+      );
+      return;
+    }
     if (resetPassValue.length < 6) {
       onNotify(
         isAR ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.' : 'Password must be at least 6 characters.',
@@ -228,7 +236,9 @@ export const AdminManagerTab: React.FC<AdminManagerTabProps> = ({
     setUnlocking(true);
     try {
       const ok = await onUnlockOwnerVault(vaultPasscode);
-      if (!ok) {
+      if (ok) {
+        setVaultPasscode('');
+      } else {
         onNotify(
           isAR ? 'رمز المالك غير صحيح.' : 'Invalid owner passcode.',
           'error'
@@ -571,12 +581,23 @@ export const AdminManagerTab: React.FC<AdminManagerTabProps> = ({
                         <React.Fragment key={acc.id}>
                           <tr className="border-b border-slate-100 hover:bg-slate-50/70 dark:border-slate-800/80 dark:hover:bg-slate-900/50">
                             <td className="px-3 py-2.5">
-                              <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
-                                <UserCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                                <span>{acc.fullName}</span>
-                              </div>
-                              <div dir="ltr" className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {acc.email}
+                              <div className="flex items-center gap-2.5">
+                                <UserAvatar
+                                  name={acc.fullName}
+                                  avatar={acc.avatar}
+                                  avatarColor={acc.avatarColor}
+                                  role={acc.role}
+                                  size="sm"
+                                  showOwnerBadge
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                    {acc.fullName}
+                                  </div>
+                                  <div dir="ltr" className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                    {acc.email}
+                                  </div>
+                                </div>
                               </div>
                             </td>
 

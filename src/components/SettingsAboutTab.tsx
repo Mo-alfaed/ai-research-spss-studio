@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Camera,
   ExternalLink,
+  Eye,
+  EyeOff,
   Github,
   Globe,
   Lock,
@@ -12,6 +15,8 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
+  Trash2,
+  Unlock,
   UserCheck,
   Workflow,
 } from 'lucide-react';
@@ -27,12 +32,20 @@ import {
 } from '../types/research';
 import { isSafeHttpUrl } from '../utils/securityVault';
 import { PWAInstallButton } from './PWAInstallButton';
+import {
+  AVATAR_COLOR_PRESETS,
+  UserAvatar,
+  resizeImageFileToAvatarDataUrl,
+} from './UserAvatar';
 
 interface SettingsAboutTabProps {
   settings: StudioSettings;
   currentVersion: string;
   activeAccount: ResearcherAccount | null;
   canAccessPrivateLinks: boolean;
+  ownerVaultUnlocked?: boolean;
+  onUnlockOwnerVault?: (passcode: string) => Promise<boolean>;
+  onUpdateOwnProfile?: (patch: { fullName?: string; avatar?: string; avatarColor?: string }) => void;
   onSaveSettings: (next: StudioSettings) => void;
   onResetSettings: () => void;
   onSignOut: () => void;
@@ -47,6 +60,9 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
   currentVersion,
   activeAccount,
   canAccessPrivateLinks,
+  ownerVaultUnlocked = false,
+  onUnlockOwnerVault,
+  onUpdateOwnProfile,
   onSaveSettings,
   onResetSettings,
   onSignOut,
@@ -56,22 +72,93 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
   onNotify,
 }) => {
   const isAR = settings.uiLang === 'AR';
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<StudioSettings>(settings);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [vaultPasscode, setVaultPasscode] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageFileToAvatarDataUrl(file, 160);
+      setDraft((prev) => ({ ...prev, avatar: dataUrl }));
+      onUpdateOwnProfile?.({ avatar: dataUrl });
+      onNotify(
+        isAR ? 'تم تحديث صورة الملف الشخصي.' : 'Profile photo updated.',
+        'success'
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : isAR
+            ? 'تعذر قراءة ملف الصورة.'
+            : 'Unable to process profile image.',
+        'error'
+      );
+    }
+  };
+
+  const handleSelectColor = (colorId: string) => {
+    setDraft((prev) => ({ ...prev, avatarColor: colorId }));
+    onUpdateOwnProfile?.({ avatarColor: colorId });
+  };
+
+  const handleRemoveAvatar = () => {
+    setDraft((prev) => ({ ...prev, avatar: '' }));
+    onUpdateOwnProfile?.({ avatar: '' });
+    onNotify(
+      isAR ? 'تمت إزالة الصورة والعودة للأحرف الأولى.' : 'Profile photo removed.',
+      'info'
+    );
+  };
+
+  const handleInlineUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUnlockOwnerVault || !vaultPasscode) return;
+    setUnlocking(true);
+    try {
+      const ok = await onUnlockOwnerVault(vaultPasscode);
+      if (ok) {
+        setVaultPasscode('');
+        onNotify(
+          isAR ? 'تم فتح خزنة المالك بنجاح.' : 'Owner Vault unlocked.',
+          'success'
+        );
+      } else {
+        onNotify(
+          isAR ? 'كلمة مرور المالك غير صحيحة.' : 'Invalid Owner passcode.',
+          'error'
+        );
+      }
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = draft.researcherName.trim() || 'Mohammed Al-Faed';
+    onUpdateOwnProfile?.({
+      fullName: cleanName,
+      avatar: draft.avatar || '',
+      avatarColor: draft.avatarColor || 'cobalt',
+    });
     onSaveSettings({
       ...draft,
-      researcherName: draft.researcherName.trim() || 'Mohammed Al-Faed',
-      webhookUrl: canAccessPrivateLinks ? draft.webhookUrl.trim() : settings.webhookUrl,
-      appsScriptProjectUrl: canAccessPrivateLinks
-        ? draft.appsScriptProjectUrl.trim()
-        : settings.appsScriptProjectUrl,
+      researcherName: cleanName,
+      webhookUrl:
+        canAccessPrivateLinks && ownerVaultUnlocked ? draft.webhookUrl.trim() : '',
+      appsScriptProjectUrl:
+        canAccessPrivateLinks && ownerVaultUnlocked ? draft.appsScriptProjectUrl.trim() : '',
       githubRepo: draft.githubRepo
         .trim()
         .replace(/^https?:\/\/github\.com\//i, '')
@@ -127,12 +214,12 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              {isAR ? 'الإعدادات واللغة ونسخة الأندرويد' : 'Settings, Language & Android Build'}
+              {isAR ? 'الإعدادات، الصورة الشخصية ونسخة الأندرويد' : 'Profile, Language & Android Settings'}
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {isAR
-                ? 'اضبط لغة واجهة البرنامج بشكل مستقل عن لغة المخرجات الإحصائية، مع خيارات التحديث التلقائي ونسخة Android.'
-                : 'Configure UI language independently from statistical output language, theme, GitHub auto-updates, and Android PWA/APK deployment.'}
+                ? 'خصص صورة الحساب ولغة واجهة البرنامج بشكل مستقل عن لغة المخرجات الإحصائية، مع خيارات التحديث التلقائي ونسخة Android.'
+                : 'Customize your profile avatar, configure UI language independently from statistical output language, GitHub auto-updates, and Android PWA/APK deployment.'}
             </p>
           </div>
         </div>
@@ -156,7 +243,7 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
             <div className="flex items-center gap-2">
               <UserCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {isAR ? 'تفضيلات الباحث واللغة المنفصلة' : 'Profile & Dual-Language Preferences'}
+                {isAR ? 'الملف الشخصي واللغة المنفصلة' : 'Profile Photo & Dual-Language Preferences'}
               </h2>
             </div>
             {activeAccount && (
@@ -164,6 +251,67 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
                 {activeAccount.email} ({activeAccount.role})
               </span>
             )}
+          </div>
+
+          {/* Profile Avatar Upload & Color Monogram Card */}
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <UserAvatar
+              name={draft.researcherName}
+              avatar={draft.avatar}
+              avatarColor={draft.avatarColor}
+              role={activeAccount?.role}
+              size="xl"
+              showOwnerBadge
+            />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  onChange={handleAvatarUpload}
+                />
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  {isAR ? 'رفع صورة شخصية' : 'Upload Photo'}
+                </button>
+                {draft.avatar && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {isAR ? 'حذف' : 'Remove'}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {isAR ? 'لون الشارة:' : 'Badge Color:'}
+                </span>
+                {AVATAR_COLOR_PRESETS.map((preset) => {
+                  const selected = (draft.avatarColor || 'cobalt') === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.label}
+                      onClick={() => handleSelectColor(preset.id)}
+                      className={`h-5 w-5 rounded-full ${preset.bg} transition-transform cursor-pointer ${
+                        selected ? 'scale-110 ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-slate-900' : 'opacity-80 hover:opacity-100'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div>
@@ -228,73 +376,139 @@ export const SettingsAboutTab: React.FC<SettingsAboutTabProps> = ({
 
           {/* Owner-Protected Private Integration Links */}
           {canAccessPrivateLinks ? (
-            <div className="space-y-3 rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-3.5 dark:border-emerald-500/25 dark:bg-emerald-950/15">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                  <Workflow className="h-3.5 w-3.5" />
-                  <span>{isAR ? 'روابط التكامل الخاصة بالمالك' : 'Owner Private Integration URLs'}</span>
+            !ownerVaultUnlocked ? (
+              <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/60 p-3.5 dark:border-amber-500/30 dark:bg-amber-950/20">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+                    <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      {isAR
+                        ? 'خزنة روابط المالك مقفلة حالياً'
+                        : 'Owner Private Vault Locked'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {onOpenAdminVault && (
+                      <button
+                        type="button"
+                        onClick={onOpenAdminVault}
+                        className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400 cursor-pointer"
+                      >
+                        {isAR ? 'إدارة الخزنة' : 'Vault Manager'}
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  {onOpenAdminVault && (
+                <p className="text-[11px] text-amber-800 dark:text-amber-300/90">
+                  {isAR
+                    ? 'أدخل كلمة مرور المالك لفتح الروابط المحمية وعرضها أو تعديلها بأمان دون المساس بالبيانات المشفرة.'
+                    : 'Enter your Owner passcode to decrypt and view or edit stored private endpoints safely.'}
+                </p>
+                {onUnlockOwnerVault && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[180px]">
+                      <input
+                        type={showPass ? 'text' : 'password'}
+                        value={vaultPasscode}
+                        onChange={(e) => setVaultPasscode(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleInlineUnlock(e);
+                          }
+                        }}
+                        placeholder={isAR ? 'كلمة مرور المالك' : 'Owner Passcode'}
+                        className={`${inputCls} pe-9 text-xs`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPass((s) => !s)}
+                        className="absolute end-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={onOpenAdminVault}
-                      className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400 cursor-pointer"
+                      disabled={unlocking || !vaultPasscode}
+                      onClick={(e) => void handleInlineUnlock(e)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50 cursor-pointer"
                     >
-                      {isAR ? 'فتح الخزنة المشفرة' : 'Encrypted Vault'}
+                      <Unlock className="h-3.5 w-3.5" />
+                      {isAR ? 'فتح الخزنة' : 'Unlock Vault'}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={onOpenAppsScript}
-                    className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400 cursor-pointer"
-                  >
-                    {isAR ? 'مركز Apps Script' : 'Apps Script Hub'}
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
-
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    {isAR ? 'رابط مشروع Apps Script' : 'Apps Script Project URL'}
-                  </label>
-                  {isSafeHttpUrl(draft.appsScriptProjectUrl) && (
-                    <a
-                      href={draft.appsScriptProjectUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+            ) : (
+              <div className="space-y-3 rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-3.5 dark:border-emerald-500/25 dark:bg-emerald-950/15">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                    <Workflow className="h-3.5 w-3.5" />
+                    <span>{isAR ? 'روابط التكامل الخاصة بالمالك (مفتوحة)' : 'Owner Private Integration URLs (Unlocked)'}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {onOpenAdminVault && (
+                      <button
+                        type="button"
+                        onClick={onOpenAdminVault}
+                        className="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-400 cursor-pointer"
+                      >
+                        {isAR ? 'فتح الخزنة المشفرة' : 'Encrypted Vault'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onOpenAppsScript}
+                      className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400 cursor-pointer"
                     >
-                      {isAR ? 'فتح' : 'Open'}
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                      {isAR ? 'مركز Apps Script' : 'Apps Script Hub'}
+                    </button>
+                  </div>
                 </div>
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={draft.appsScriptProjectUrl}
-                  onChange={(e) => setDraft({ ...draft, appsScriptProjectUrl: e.target.value })}
-                  placeholder="https://script.google.com/home/projects/.../edit"
-                  className={`${inputCls} font-mono text-xs`}
-                />
-              </div>
 
-              <div>
-                <label className={labelCls}>
-                  {isAR ? 'رابط Webhook (/exec)' : 'Apps Script Webhook (/exec)'}
-                </label>
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={draft.webhookUrl}
-                  onChange={(e) => setDraft({ ...draft, webhookUrl: e.target.value })}
-                  placeholder="https://script.google.com/macros/s/.../exec"
-                  className={`${inputCls} font-mono text-xs`}
-                />
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                      {isAR ? 'رابط مشروع Apps Script' : 'Apps Script Project URL'}
+                    </label>
+                    {isSafeHttpUrl(draft.appsScriptProjectUrl) && (
+                      <a
+                        href={draft.appsScriptProjectUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        {isAR ? 'فتح' : 'Open'}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={draft.appsScriptProjectUrl}
+                    onChange={(e) => setDraft({ ...draft, appsScriptProjectUrl: e.target.value })}
+                    placeholder="https://script.google.com/home/projects/.../edit"
+                    className={`${inputCls} font-mono text-xs`}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelCls}>
+                    {isAR ? 'رابط Webhook (/exec)' : 'Apps Script Webhook (/exec)'}
+                  </label>
+                  <input
+                    type="url"
+                    dir="ltr"
+                    value={draft.webhookUrl}
+                    onChange={(e) => setDraft({ ...draft, webhookUrl: e.target.value })}
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className={`${inputCls} font-mono text-xs`}
+                  />
+                </div>
               </div>
-            </div>
+            )
           ) : (
             <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -130,6 +131,7 @@ function isSafePublicHttpsUrl(rawUrl: string): boolean {
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -502,7 +504,10 @@ STRICT RULES:
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -522,8 +527,8 @@ STRICT RULES:
   }
 
   const host = process.env.HOST || (process.env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0');
-  app.listen(PORT, host, () => {
-    console.log(`AI Research & SPSS Studio listening on http://${host}:${PORT}`);
+  httpServer.listen(PORT, host, () => {
+    console.log(`Alfaed State lab listening on http://${host}:${PORT}`);
   });
 }
 

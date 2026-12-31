@@ -8,8 +8,55 @@ const dotenv = require('dotenv');
 let mainWindow = null;
 let autoUpdater = null;
 let updaterWired = false;
+let suppressUpdaterErrors = false;
 
 const GITHUB_REPO_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
+const DEFAULT_GITHUB_REPO = 'Mo-alfaed/ai-research-spss-studio';
+
+function compareSemver(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+async function fetchLatestGithubRelease(ownerRepo) {
+  const resp = await fetch(`https://api.github.com/repos/${ownerRepo}/releases/latest`, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'alfaed-state-lab',
+    },
+  });
+  if (resp.status === 404) {
+    throw new Error('No published GitHub release was found for this repository yet.');
+  }
+  if (!resp.ok) {
+    throw new Error(`GitHub API returned HTTP ${resp.status}.`);
+  }
+  const data = await resp.json();
+  const assets = Array.isArray(data?.assets) ? data.assets : [];
+  const exeAsset =
+    assets.find((a) => typeof a.name === 'string' && /setup.*\.exe$/i.test(a.name)) ||
+    assets.find((a) => typeof a.name === 'string' && /\.exe$/i.test(a.name) && !/portable/i.test(a.name)) ||
+    assets.find((a) => typeof a.name === 'string' && /\.exe$/i.test(a.name));
+  return {
+    version: String(data?.tag_name || '').replace(/^v/i, ''),
+    releaseNotes: String(data?.body || ''),
+    releaseUrl: String(data?.html_url || `https://github.com/${ownerRepo}/releases/latest`),
+    downloadUrl: exeAsset?.browser_download_url || '',
+  };
+}
+
+function formatCleanUpdaterError(err) {
+  const msg = String(err?.message || 'Failed to check GitHub Releases.');
+  if (/404|Cannot find latest\.yml/i.test(msg)) {
+    return 'Release manifest (latest.yml) is missing on GitHub Releases. Please publish a new tagged release (e.g. v1.0.3).';
+  }
+  return msg.split('\n')[0].slice(0, 220);
+}
 
 function loadLocalEnv() {
   const candidates = [
@@ -80,9 +127,10 @@ function initAutoUpdater() {
   });
 
   autoUpdater.on('error', (err) => {
+    if (suppressUpdaterErrors) return;
     sendUpdaterStatus({
       state: 'error',
-      message: err?.message || 'Update check failed.',
+      message: formatCleanUpdaterError(err),
     });
   });
 
@@ -112,32 +160,66 @@ function registerUpdaterIpc() {
       };
     }
 
-    try {
-      if (typeof githubRepo === 'string' && githubRepo.trim()) {
-        const clean = githubRepo.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
-        if (!GITHUB_REPO_RE.test(clean)) {
-          return {
-            ok: false,
-            reason: 'invalid-repo',
-            message: 'Use the format owner/repository (e.g. username/ai-research-spss-studio).',
-          };
-        }
-        const [owner, repo] = clean.split('/');
-        updater.setFeedURL({ provider: 'github', owner, repo });
+    let cleanRepo = DEFAULT_GITHUB_REPO;
+    if (typeof githubRepo === 'string' && githubRepo.trim()) {
+      const cleaned = githubRepo.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+      if (!GITHUB_REPO_RE.test(cleaned)) {
+        return {
+          ok: false,
+          reason: 'invalid-repo',
+          message: 'Use the format owner/repository (e.g. Mo-alfaed/ai-research-spss-studio).',
+        };
       }
+      cleanRepo = cleaned;
+    }
 
+    const [owner, repo] = cleanRepo.split('/');
+    updater.setFeedURL({ provider: 'github', owner, repo });
+
+    suppressUpdaterErrors = true;
+    try {
       const result = await updater.checkForUpdates();
+      suppressUpdaterErrors = false;
       return {
         ok: true,
         currentVersion: app.getVersion(),
         latestVersion: result?.updateInfo?.version || app.getVersion(),
       };
     } catch (err) {
-      return {
-        ok: false,
-        reason: 'error',
-        message: err?.message || 'Failed to check GitHub Releases.',
-      };
+      try {
+        const latest = await fetchLatestGithubRelease(cleanRepo);
+        suppressUpdaterErrors = false;
+        const currentVer = app.getVersion();
+        if (latest.version && compareSemver(latest.version, currentVer) > 0) {
+          sendUpdaterStatus({
+            state: 'available',
+            version: latest.version,
+            releaseNotes: latest.releaseNotes,
+            releaseUrl: latest.releaseUrl,
+            downloadUrl: latest.downloadUrl,
+          });
+        } else {
+          sendUpdaterStatus({
+            state: 'not-available',
+            version: latest.version || currentVer,
+          });
+        }
+        return {
+          ok: true,
+          currentVersion: currentVer,
+          latestVersion: latest.version || currentVer,
+          fallbackUsed: true,
+        };
+      } catch (fallbackErr) {
+        suppressUpdaterErrors = false;
+        const cleanMsg = formatCleanUpdaterError(fallbackErr || err);
+        sendUpdaterStatus({ state: 'error', message: cleanMsg });
+        return {
+          ok: false,
+          reason: 'error',
+          message: cleanMsg,
+        };
+      }
     }
   });
 
@@ -150,7 +232,7 @@ function registerUpdaterIpc() {
       await updater.downloadUpdate();
       return { ok: true };
     } catch (err) {
-      return { ok: false, message: err?.message || 'Failed to download update.' };
+      return { ok: false, message: formatCleanUpdaterError(err) };
     }
   });
 

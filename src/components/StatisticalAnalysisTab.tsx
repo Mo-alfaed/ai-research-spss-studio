@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -49,6 +49,8 @@ interface StatisticalAnalysisTabProps {
   datasetVersion: string;
   uiLang?: OutputLang;
   outputLang: OutputLang;
+  canEditData?: boolean;
+  canRunAnalysis?: boolean;
   onPinAnalysis: (item: PinnedAnalysisResult) => void;
   onLogAudit: (module: string, action: string, details: string, bumpVersion?: boolean) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
@@ -72,11 +74,14 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   datasetVersion,
   uiLang,
   outputLang,
+  canEditData = true,
+  canRunAnalysis = true,
   onPinAnalysis,
   onLogAudit,
   onNotify,
 }) => {
   const isAR = (uiLang ?? outputLang) === 'AR';
+  const isOutputAR = outputLang === 'AR';
   const [category, setCategory] = useState<AnalysisCategory>('descriptives');
   const [resultView, setResultView] = useState<ComputedAnalysisView | null>(null);
 
@@ -119,6 +124,20 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   const [regTarget, setRegTarget] = useState('');
   const [regPredictors, setRegPredictors] = useState<string[]>([]);
 
+  useEffect(() => {
+    const colNames = new Set(columns.map((c) => c.name));
+    setSelectedCorrVars((prev) => prev.filter((name) => colNames.has(name)));
+    setRegPredictors((prev) => prev.filter((name) => colNames.has(name)));
+    if (depVar && !colNames.has(depVar)) setDepVar('');
+    if (groupVar && !colNames.has(groupVar)) setGroupVar('');
+    if (pairVar1 && !colNames.has(pairVar1)) setPairVar1('');
+    if (pairVar2 && !colNames.has(pairVar2)) setPairVar2('');
+    if (catRowVar && !colNames.has(catRowVar)) setCatRowVar('');
+    if (catColVar && !colNames.has(catColVar)) setCatColVar('');
+    if (regTarget && !colNames.has(regTarget)) setRegTarget('');
+    setResultView(null);
+  }, [columns]);
+
   const effectiveDep = depVar || numericCols[0]?.name || '';
   const effectiveGroup = groupVar || categoricalCols[0]?.name || '';
   const effectivePair1 = pairVar1 || numericCols[0]?.name || '';
@@ -127,6 +146,17 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   const effectiveCatCol = catColVar || categoricalCols[1]?.name || categoricalCols[0]?.name || '';
   const effectiveRegTarget =
     regTarget || (regType === 'linear' ? numericCols[0]?.name : categoricalCols[0]?.name) || '';
+
+  const ensureCanAnalyze = (): boolean => {
+    if (canRunAnalysis) return true;
+    onNotify(
+      isAR
+        ? 'صلاحية تشغيل التحليلات الإحصائية معطلة لهذا الحساب.'
+        : 'Running statistical analyses is disabled for this role.',
+      'error'
+    );
+    return false;
+  };
 
   const checkNormalityWarning = (varName: string): string | undefined => {
     const rec = auditResults.find((a) => a.name === varName);
@@ -187,6 +217,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   };
 
   const runDescriptives = () => {
+    if (!ensureCanAnalyze()) return;
     if (!rows.length) {
       onNotify(isAR ? 'حمّل بيانات أولاً.' : 'Load a dataset first.', 'warning');
       return;
@@ -211,13 +242,13 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
     });
 
     const md = [headers.join(' | '), ...tableRows.map((r) => r.join(' | '))].join('\n');
-    const summaryText = isAR
+    const summaryText = isOutputAR
       ? `تم حساب الإحصاءات الوصفية الكاملة (M, SD, Median, IQR, Skewness) لـ ${tableRows.length} متغيراً رقمياً (N=${rows.length}).`
       : `Computed full descriptive statistics (M, SD, Median, IQR, Skewness) for ${tableRows.length} numeric variables (N=${rows.length}).`;
 
     setResultView({
       testFamily: 'Descriptives',
-      title: isAR ? 'الإحصاءات الوصفية الشاملة' : 'Comprehensive Descriptive Statistics',
+      title: isOutputAR ? 'الإحصاءات الوصفية الشاملة' : 'Comprehensive Descriptive Statistics',
       summaryText,
       tableMarkdown: md,
       headers,
@@ -227,6 +258,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   };
 
   const runCorrelations = () => {
+    if (!ensureCanAnalyze()) return;
     const vars = selectedCorrVars.length >= 2 ? selectedCorrVars : numericCols.slice(0, 4).map((c) => c.name);
     if (vars.length < 2) {
       onNotify(isAR ? 'اختر متغيرين رقميين على الأقل للارتباط.' : 'Select at least 2 numeric variables.', 'warning');
@@ -272,6 +304,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   };
 
   const runParametric = () => {
+    if (!ensureCanAnalyze()) return;
     if (paramTest === 'indep_t') {
       const groups = getGroupedNumericValues(effectiveDep, effectiveGroup);
       if (groups.length < 2) {
@@ -356,6 +389,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   };
 
   const runNonParametric = () => {
+    if (!ensureCanAnalyze()) return;
     if (nonParamTest === 'mann_whitney') {
       const groups = getGroupedNumericValues(effectiveDep, effectiveGroup);
       if (groups.length < 2) {
@@ -436,6 +470,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   };
 
   const runCategorical = () => {
+    if (!ensureCanAnalyze()) return;
     if (!effectiveCatRow || !effectiveCatCol || effectiveCatRow === effectiveCatCol) {
       onNotify(isAR ? 'اختر متغيرين فئويين مختلفين.' : 'Select two different categorical variables.', 'warning');
       return;
@@ -483,6 +518,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   };
 
   const runRegression = () => {
+    if (!ensureCanAnalyze()) return;
     const preds = regPredictors.filter((p) => p !== effectiveRegTarget);
     if (!effectiveRegTarget || !preds.length) {
       onNotify(
@@ -586,6 +622,13 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
 
   const handlePinCurrentResult = () => {
     if (!resultView) return;
+    if (!canEditData) {
+      onNotify(
+        isAR ? 'وضع القراءة فقط — لا يمكن تثبيت نتائج جديدة.' : 'Read-only mode: pinning results is disabled.',
+        'error'
+      );
+      return;
+    }
     const item: PinnedAnalysisResult = {
       id: `pin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       timestamp: new Date().toISOString(),
@@ -614,8 +657,8 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
   ];
 
   const selectCls =
-    'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc]';
-  const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-[#8b949e]';
+    'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400';
 
   return (
     <div className="space-y-4">
@@ -625,10 +668,10 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
             <Activity className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-[#f0f6fc]">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               {isAR ? 'مختبر التحليل الإحصائي المستقل' : 'Statistical Analysis Engine'}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-[#8b949e]">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {isAR
                 ? 'محرك حسابي محلي 100% دون إنترنت لتنفيذ اختبارات الوصفي والارتباط والفروق المعلمية واللامعلمية وكاي تربيع والانحدار وتثبيتها في فصل النتائج.'
                 : 'Independent offline local statistical engine for Descriptives, Correlations, Parametric & Non-Parametric group tests, Chi-Square/Fisher, and Regression with one-click pinning to Chapter 4.'}
@@ -636,13 +679,13 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
           </div>
         </div>
 
-        <span className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-slate-700 dark:border-[#30363d] dark:bg-[#161b22] dark:text-[#f0f6fc]">
+        <span className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-slate-700 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-100">
           N = {rows.length} · {datasetVersion}
         </span>
       </div>
 
       {/* Category Switcher */}
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-[#111827]">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const active = category === cat.id;
@@ -653,8 +696,8 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               onClick={() => setCategory(cat.id)}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-[#1f6feb] text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-[#8b949e] dark:hover:bg-[#21262d] dark:hover:text-[#f0f6fc]'
+                  ? 'bg-blue-700 text-white shadow-sm dark:bg-blue-600'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -667,21 +710,22 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
       {/* Configuration & Live Output */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left Control Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none lg:col-span-4 space-y-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827] lg:col-span-4 space-y-4">
           {category === 'descriptives' && (
             <>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'الإحصاءات الوصفية للمتغيرات الرقمية' : 'Numeric Variable Descriptives'}
               </h2>
-              <p className="text-xs text-slate-600 dark:text-[#8b949e]">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 {isAR
                   ? `سيتم تحليل ${numericCols.length} متغيراً رقمياً لحساب المتوسط والانحراف المعياري والوسيط والمدى الربيعي والالتواء.`
                   : `Analyzes ${numericCols.length} numeric columns for Mean, SD, Median, IQR, Min, Max, and Skewness.`}
               </p>
               <button
                 type="button"
+                disabled={!canRunAnalysis}
                 onClick={runDescriptives}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <Play className="h-4 w-4" />
                 {isAR ? 'تشغيل التحليل الوصفي' : 'Compute Descriptives'}
@@ -691,7 +735,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
 
           {category === 'correlations' && (
             <>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'معاملات الارتباط' : 'Bivariate Correlations'}
               </h2>
               <div>
@@ -710,9 +754,9 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
                 <label className={labelCls}>
                   {isAR ? 'اختر متغيرين فأكثر' : 'Select 2+ Numeric Variables'}
                 </label>
-                <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#30363d] dark:bg-[#0d1117]">
+                <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
                   {numericCols.map((c) => (
-                    <label key={c.name} className="flex cursor-pointer items-center gap-2 text-xs text-slate-800 dark:text-[#f0f6fc]">
+                    <label key={c.name} className="flex cursor-pointer items-center gap-2 text-xs text-slate-800 dark:text-slate-100">
                       <input
                         type="checkbox"
                         checked={selectedCorrVars.includes(c.name)}
@@ -721,7 +765,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
                             prev.includes(c.name) ? prev.filter((x) => x !== c.name) : [...prev, c.name]
                           )
                         }
-                        className="accent-[#1f6feb]"
+                        className="accent-blue-700"
                       />
                       <span dir="ltr">{c.name}</span>
                     </label>
@@ -730,8 +774,9 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               </div>
               <button
                 type="button"
+                disabled={!canRunAnalysis}
                 onClick={runCorrelations}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <Play className="h-4 w-4" />
                 {isAR ? 'حساب مصفوفة الارتباط' : 'Compute Correlation Matrix'}
@@ -741,7 +786,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
 
           {category === 'parametric' && (
             <>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'اختبارات الفروق المعلمية' : 'Parametric Group Comparisons'}
               </h2>
               <div>
@@ -789,8 +834,9 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               )}
               <button
                 type="button"
+                disabled={!canRunAnalysis}
                 onClick={runParametric}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <Play className="h-4 w-4" />
                 {isAR ? 'تنفيذ الاختبار المعلمي' : 'Run Parametric Test'}
@@ -800,7 +846,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
 
           {category === 'nonparametric' && (
             <>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'الاختبارات اللامعلمية' : 'Non-Parametric Tests'}
               </h2>
               <div>
@@ -848,8 +894,9 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               )}
               <button
                 type="button"
+                disabled={!canRunAnalysis}
                 onClick={runNonParametric}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <Play className="h-4 w-4" />
                 {isAR ? 'تنفيذ الاختبار اللامعلمي' : 'Run Non-Parametric Test'}
@@ -859,7 +906,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
 
           {category === 'categorical' && (
             <>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'اختبار كاي تربيع وفيشر الدقيق' : "Chi-Square & Fisher's Exact Test"}
               </h2>
               <div>
@@ -876,8 +923,9 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               </div>
               <button
                 type="button"
+                disabled={!canRunAnalysis}
                 onClick={runCategorical}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <Play className="h-4 w-4" />
                 {isAR ? 'تحليل جدول الاقتران' : 'Run Contingency Analysis'}
@@ -887,7 +935,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
 
           {category === 'regression' && (
             <>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {isAR ? 'نمذجة الانحدار الخطي واللوجستي' : 'Linear & Logistic Regression'}
               </h2>
               <div>
@@ -918,11 +966,11 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               </div>
               <div>
                 <label className={labelCls}>{isAR ? 'المتغيرات المستقلة (المنبئات)' : 'Independent Predictors'}</label>
-                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-[#30363d] dark:bg-[#0d1117]">
+                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
                   {numericCols
                     .filter((c) => c.name !== effectiveRegTarget)
                     .map((c) => (
-                      <label key={c.name} className="flex cursor-pointer items-center gap-2 text-xs text-slate-800 dark:text-[#f0f6fc]">
+                      <label key={c.name} className="flex cursor-pointer items-center gap-2 text-xs text-slate-800 dark:text-slate-100">
                         <input
                           type="checkbox"
                           checked={regPredictors.includes(c.name)}
@@ -931,7 +979,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
                               prev.includes(c.name) ? prev.filter((x) => x !== c.name) : [...prev, c.name]
                             )
                           }
-                          className="accent-[#1f6feb]"
+                          className="accent-blue-700"
                         />
                         <span dir="ltr">{c.name}</span>
                       </label>
@@ -940,8 +988,9 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               </div>
               <button
                 type="button"
+                disabled={!canRunAnalysis}
                 onClick={runRegression}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] cursor-pointer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <Play className="h-4 w-4" />
                 {isAR ? 'تقدير نموذج الانحدار' : 'Fit Regression Model'}
@@ -951,16 +1000,17 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
         </div>
 
         {/* Right Result Display Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-[#21262d]">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827] lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {resultView ? resultView.title : isAR ? 'نتائج التحليل الإحصائي' : 'Statistical Output'}
             </h2>
             {resultView && (
               <button
                 type="button"
+                disabled={!canEditData}
                 onClick={handlePinCurrentResult}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a7f37] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#156d2e] dark:bg-[#238636] dark:hover:bg-[#2ea043] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500 cursor-pointer"
               >
                 <Pin className="h-3.5 w-3.5" />
                 {isAR ? 'تثبيت في التقرير والسجل' : 'Pin to Report & Log'}
@@ -969,7 +1019,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
           </div>
 
           {!resultView ? (
-            <div className="py-16 text-center text-sm text-slate-500 dark:text-[#8b949e]">
+            <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
               {isAR
                 ? 'اختر الاختبار الإحصائي والمتغيرات من اللوحة الجانبية واضغط تشغيل لعرض الجدول والنتائج هنا.'
                 : 'Select a test category and variables from the configuration panel and click Run to view computed statistics.'}
@@ -977,22 +1027,22 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
           ) : (
             <div className="mt-4 space-y-3.5">
               {resultView.assumptionWarning && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-[#e3b341]">
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-300">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{resultView.assumptionWarning}</span>
                 </div>
               )}
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-800 dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#e6edf3]">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-200">
                 {resultView.summaryText}
               </div>
 
-              <div dir="ltr" className="max-h-[380px] overflow-auto rounded-lg border border-slate-200 bg-white dark:border-[#30363d] dark:bg-[#0d1117]">
+              <div dir="ltr" className="max-h-[380px] overflow-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
                 <table className="w-full border-collapse text-left text-xs">
-                  <thead className="sticky top-0 bg-slate-100 dark:bg-[#1c2128]">
+                  <thead className="sticky top-0 bg-slate-100 dark:bg-slate-900">
                     <tr>
                       {resultView.headers.map((h) => (
-                        <th key={h} className="border-b border-slate-200 px-3 py-2.5 font-semibold text-slate-800 dark:border-[#30363d] dark:text-[#f0f6fc]">
+                        <th key={h} className="border-b border-slate-200 px-3 py-2.5 font-semibold text-slate-800 dark:border-slate-800 dark:text-slate-100">
                           {h}
                         </th>
                       ))}
@@ -1000,11 +1050,11 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
                   </thead>
                   <tbody>
                     {resultView.tableRows.map((tr, rIdx) => (
-                      <tr key={rIdx} className="border-b border-slate-100 hover:bg-sky-50/70 dark:border-[#21262d] dark:hover:bg-[#1f6feb]/10">
+                      <tr key={rIdx} className="border-b border-slate-100 hover:bg-blue-50/70 dark:border-slate-800/80 dark:hover:bg-blue-500/10">
                         {tr.map((cell, cIdx) => (
                           <td
                             key={cIdx}
-                            className={`px-3 py-2 ${cIdx === 0 ? 'font-semibold text-slate-900 dark:text-[#f0f6fc]' : 'font-mono tabular-nums text-slate-700 dark:text-[#c9d1d9]'}`}
+                            className={`px-3 py-2 ${cIdx === 0 ? 'font-semibold text-slate-900 dark:text-slate-100' : 'font-mono tabular-nums text-slate-700 dark:text-slate-300'}`}
                           >
                             {cell}
                           </td>
@@ -1016,7 +1066,7 @@ export const StatisticalAnalysisTab: React.FC<StatisticalAnalysisTabProps> = ({
               </div>
 
               {resultView.notes?.map((note, idx) => (
-                <p key={idx} className="text-xs text-slate-500 dark:text-[#8b949e]">
+                <p key={idx} className="text-xs text-slate-500 dark:text-slate-400">
                   {note}
                 </p>
               ))}

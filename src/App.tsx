@@ -5,9 +5,12 @@ import {
   BookOpen,
   Calculator,
   CheckSquare,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Code2,
+  Command,
+  Crown,
   Download,
   FileText,
   FolderKanban,
@@ -17,12 +20,12 @@ import {
   Moon,
   RefreshCw,
   RotateCw,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
   Sun,
   Table2,
-  UserCheck,
   Workflow,
   X,
 } from 'lucide-react';
@@ -77,6 +80,7 @@ import { SettingsAboutTab } from './components/SettingsAboutTab';
 import { UpdateModal } from './components/UpdateModal';
 import { BrandMark, LoginScreen } from './components/LoginScreen';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { UserAvatar, isSafeAvatarDataUrl } from './components/UserAvatar';
 
 const SETTINGS_STORAGE_KEY = 'ai_research_spss_studio_settings_v1';
 const WORKSPACE_STORAGE_KEY = 'amjad_research_projects_workspace_v1';
@@ -164,6 +168,8 @@ function normalizeAccount(raw: Partial<ResearcherAccount>): ResearcherAccount | 
     email: raw.email,
     institution: raw.institution || '',
     specialty: raw.specialty || '',
+    avatar: isSafeAvatarDataUrl(raw.avatar) ? raw.avatar : undefined,
+    avatarColor: raw.avatarColor || 'cobalt',
     role,
     status,
     permissions,
@@ -415,9 +421,17 @@ export default function App() {
       if (raw) {
         const parsed = JSON.parse(raw) as WorkspaceStore;
         if (parsed.projects?.length) {
+          const migratedProjects = parsed.projects.map((proj) =>
+            /^amjad\s+academic\s+research/i.test(proj.title || '')
+              ? {
+                  ...proj,
+                  title: proj.title.replace(/^amjad\s+academic\s+research/i, BRAND_NAME_EN),
+                }
+              : proj
+          );
           return {
-            projects: parsed.projects,
-            activeProjectId: parsed.activeProjectId || parsed.projects[0].id,
+            projects: migratedProjects,
+            activeProjectId: parsed.activeProjectId || migratedProjects[0].id,
             snapshots: parsed.snapshots || {},
           };
         }
@@ -470,6 +484,10 @@ export default function App() {
   const [currentVersion, setCurrentVersion] = useState(APP_VERSION);
   const [updaterStatus, setUpdaterStatus] = useState<UpdaterStatusPayload>({ state: 'idle' });
   const [printReportText, setPrintReportText] = useState<string>('');
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const autoCheckedRef = useRef(false);
 
   const activeAccount = useMemo(
@@ -596,13 +614,45 @@ export default function App() {
     }
   }, [activeTab, canManageUsers]);
 
-  // Sync theme class and UI language direction globally (independent from outputLang)
+  // Sync theme class, UI language direction, and localized page title globally
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', settings.theme === 'dark');
     root.dir = isAR ? 'rtl' : 'ltr';
     root.lang = isAR ? 'ar' : 'en';
+    document.title = isAR ? `${BRAND_NAME_AR} — ${BRAND_NAME_EN}` : `${BRAND_NAME_EN} — Mohammed Al-Faed`;
   }, [settings.theme, isAR]);
+
+  // Sync local studyObjectives input when switching projects
+  useEffect(() => {
+    setStudyObjectives(activeProject.researchQuestions || '');
+  }, [activeProject.id]);
+
+  // Global keyboard shortcuts (Ctrl/Cmd+K quick switcher, Escape) & outside-click close
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (!session.authenticated) return;
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+        setCommandQuery('');
+      } else if (e.key === 'Escape') {
+        setCommandOpen(false);
+        setProfileMenuOpen(false);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [session.authenticated]);
 
   const notify = useCallback(
     (message: string, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
@@ -717,8 +767,21 @@ export default function App() {
               headers: { Authorization: `Bearer ${token}` },
             });
             if (vResp.ok) {
-              const vData = (await vResp.json()) as { vault?: OwnerVaultPayload };
-              if (vData.vault) serverVault = vData.vault;
+              const vData = (await vResp.json()) as OwnerVaultPayload & {
+                vault?: OwnerVaultPayload;
+              };
+              const fetchedVault =
+                vData.vault ||
+                (typeof vData.appsScriptProjectUrl === 'string' ||
+                typeof vData.webhookUrl === 'string' ||
+                Array.isArray(vData.privateLinks)
+                  ? {
+                      appsScriptProjectUrl: vData.appsScriptProjectUrl || '',
+                      webhookUrl: vData.webhookUrl || '',
+                      privateLinks: Array.isArray(vData.privateLinks) ? vData.privateLinks : [],
+                    }
+                  : null);
+              if (fetchedVault) serverVault = fetchedVault;
             }
           }
         }
@@ -1190,13 +1253,63 @@ export default function App() {
     }
   };
 
+  const handleUpdateOwnProfile = (patch: {
+    fullName?: string;
+    avatar?: string;
+    avatarColor?: string;
+  }) => {
+    setSettings((prev) => ({
+      ...prev,
+      researcherName: patch.fullName !== undefined ? patch.fullName : prev.researcherName,
+      avatar: 'avatar' in patch ? patch.avatar : prev.avatar,
+      avatarColor: patch.avatarColor !== undefined ? patch.avatarColor : prev.avatarColor,
+    }));
+
+    if (!session.isGuest && session.accountId) {
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.id === session.accountId
+            ? {
+                ...a,
+                fullName: patch.fullName !== undefined ? patch.fullName : a.fullName,
+                avatar: 'avatar' in patch ? patch.avatar : a.avatar,
+                avatarColor: patch.avatarColor !== undefined ? patch.avatarColor : a.avatarColor,
+              }
+            : a
+        )
+      );
+    }
+
+    if (patch.fullName !== undefined) {
+      const nextSession: ActiveSession = {
+        ...session,
+        displayName: patch.fullName || session.displayName,
+      };
+      setSession(nextSession);
+      try {
+        if (localStorage.getItem(ACTIVE_SESSION_KEY)) {
+          localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(nextSession));
+        } else if (sessionStorage.getItem(ACTIVE_SESSION_KEY)) {
+          sessionStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(nextSession));
+        }
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   const handleLoginSuccess = (
     account: ResearcherAccount,
     remember: boolean,
     rawPassword?: string
   ) => {
     setAccounts((prev) => prev.map((a) => (a.id === account.id ? account : a)));
-    setSettings((prev) => ({ ...prev, researcherName: account.fullName }));
+    setSettings((prev) => ({
+      ...prev,
+      researcherName: account.fullName,
+      avatar: account.avatar,
+      avatarColor: account.avatarColor || prev.avatarColor || 'cobalt',
+    }));
     persistSession(
       {
         authenticated: true,
@@ -1231,7 +1344,12 @@ export default function App() {
     rawPassword?: string
   ) => {
     setAccounts((prev) => [account, ...prev]);
-    setSettings((prev) => ({ ...prev, researcherName: account.fullName }));
+    setSettings((prev) => ({
+      ...prev,
+      researcherName: account.fullName,
+      avatar: account.avatar,
+      avatarColor: account.avatarColor || prev.avatarColor || 'cobalt',
+    }));
     persistSession(
       {
         authenticated: true,
@@ -1285,6 +1403,7 @@ export default function App() {
 
   const handleQuickGuestLogin = () => {
     lockOwnerVault();
+    setSettings((prev) => ({ ...prev, avatar: undefined }));
     const guestName = isAR ? 'زائر (وضع المعاينة)' : 'Guest Preview';
     persistSession(
       {
@@ -1303,7 +1422,9 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    setProfileMenuOpen(false);
     lockOwnerVault();
+    setSettings((prev) => ({ ...prev, avatar: undefined }));
     try {
       localStorage.removeItem(ACTIVE_SESSION_KEY);
       sessionStorage.removeItem(ACTIVE_SESSION_KEY);
@@ -1583,6 +1704,42 @@ export default function App() {
             })}
           </nav>
 
+          {/* Sidebar User Profile Card */}
+          {!sidebarCollapsed && (
+            <div className="border-t border-slate-200 px-3 py-2.5 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('settings');
+                  setMobileMenuOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-2 text-start transition-colors hover:border-blue-300 hover:bg-blue-50/50 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-blue-500/40 cursor-pointer"
+              >
+                <UserAvatar
+                  name={session.displayName}
+                  avatar={activeAccount?.avatar || settings.avatar}
+                  avatarColor={activeAccount?.avatarColor || settings.avatarColor}
+                  role={currentUserRole}
+                  size="sm"
+                  showOwnerBadge
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    {session.displayName}
+                  </div>
+                  <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                    {activeAccount?.institution ||
+                      (currentUserRole === 'owner'
+                        ? isAR
+                          ? 'المالك والمدير'
+                          : 'System Owner'
+                        : currentUserRole.toUpperCase())}
+                  </div>
+                </div>
+              </button>
+            </div>
+          )}
+
           {/* Sidebar Footer */}
           <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2.5 dark:border-slate-800">
             {!sidebarCollapsed && (
@@ -1650,15 +1807,111 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveTab(canManageUsers ? 'admin' : 'settings')}
-                className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:inline-flex cursor-pointer"
+                onClick={() => {
+                  setCommandQuery('');
+                  setCommandOpen(true);
+                }}
+                title={isAR ? 'الانتقال السريع (Ctrl+K)' : 'Quick Switcher (Ctrl+K)'}
+                className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 md:inline-flex cursor-pointer"
               >
-                <UserCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                <span className="max-w-[120px] truncate">{session.displayName}</span>
-                <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">
-                  ({currentUserRole.toUpperCase()})
-                </span>
+                <Command className="h-3.5 w-3.5 text-slate-400" />
+                <span>{isAR ? 'انتقال سريع' : 'Quick Jump'}</span>
+                <kbd className="rounded border border-slate-200 bg-white px-1 py-0.2 font-mono text-[10px] text-slate-400 dark:border-slate-700 dark:bg-slate-900">
+                  Ctrl+K
+                </kbd>
               </button>
+
+              {/* Profile Photo & Account Menu */}
+              <div ref={profileMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((o) => !o)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1 ps-1.5 pe-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                >
+                  <UserAvatar
+                    name={session.displayName}
+                    avatar={activeAccount?.avatar || settings.avatar}
+                    avatarColor={activeAccount?.avatarColor || settings.avatarColor}
+                    role={currentUserRole}
+                    size="xs"
+                    showOwnerBadge
+                  />
+                  <span className="hidden max-w-[115px] truncate sm:inline">
+                    {session.displayName}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+
+                {profileMenuOpen && (
+                  <div
+                    className={`absolute top-full z-40 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-[#111827] ${
+                      isAR ? 'left-0' : 'right-0'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 p-2.5 dark:bg-slate-900/80">
+                      <UserAvatar
+                        name={session.displayName}
+                        avatar={activeAccount?.avatar || settings.avatar}
+                        avatarColor={activeAccount?.avatarColor || settings.avatarColor}
+                        role={currentUserRole}
+                        size="md"
+                        showOwnerBadge
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+                          {session.displayName}
+                        </div>
+                        <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          {activeAccount?.email || (isAR ? 'جلسة معاينة' : 'Preview Session')}
+                        </div>
+                        <span className="mt-1 inline-flex items-center gap-1 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                          {currentUserRole === 'owner' && <Crown className="h-2.5 w-2.5" />}
+                          {currentUserRole.toUpperCase()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-1.5 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          setActiveTab('settings');
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Settings className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>{isAR ? 'الصورة الشخصية والحساب' : 'Edit Photo & Account'}</span>
+                      </button>
+
+                      {canManageUsers && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            setActiveTab('admin');
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>
+                            {isAR ? 'إدارة المستخدمين والخزنة' : 'Program Manager & Vault'}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span>{isAR ? 'تبديل الحساب / خروج' : 'Switch Account / Sign Out'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
@@ -1817,6 +2070,7 @@ export default function App() {
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
                 activeProject={activeProject}
+                projects={workspace.projects}
                 columns={columns}
                 rows={rows}
                 auditResults={auditResults}
@@ -1824,9 +2078,14 @@ export default function App() {
                 auditLog={auditLog}
                 pinnedAnalyses={pinnedAnalyses}
                 researcherName={session.displayName}
+                avatar={activeAccount?.avatar || settings.avatar}
+                avatarColor={activeAccount?.avatarColor || settings.avatarColor}
                 userRole={currentUserRole}
                 permissions={currentPermissions}
                 onNavigateTab={setActiveTab}
+                onSelectProject={(id) =>
+                  setWorkspace((ws) => ({ ...ws, activeProjectId: id }))
+                }
                 onLoadSample={handleLoadSample}
               />
             )}
@@ -1874,6 +2133,8 @@ export default function App() {
                 rows={rows}
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
+                canEditData={currentPermissions.canEditData}
+                canExportData={currentPermissions.canExportData}
                 onSetDataset={handleSetDataset}
                 onUpdateColumns={handleUpdateColumns}
                 onUpdateCell={handleUpdateCell}
@@ -1908,6 +2169,7 @@ export default function App() {
                 simN={simN}
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
+                canEditData={currentPermissions.canEditData}
                 onChangeSimN={setSimN}
                 onGenerateDataset={(cols, simRows) => {
                   handleSetDataset(cols, simRows, {
@@ -1926,7 +2188,9 @@ export default function App() {
               <GoogleFormTab
                 webhookUrl={ownerWebhookUrl}
                 appsScriptProjectUrl={ownerAppsScriptUrl}
-                canAccessPrivateLinks={canAccessPrivateLinks && ownerVaultUnlocked}
+                canAccessPrivateLinks={canAccessPrivateLinks}
+                ownerVaultUnlocked={ownerVaultUnlocked}
+                onUnlockOwnerVault={(pass) => unlockOwnerVaultWithAccount(pass)}
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
                 onOpenAppsScript={() => setActiveTab('apps_script')}
@@ -1943,6 +2207,7 @@ export default function App() {
                 ownerVaultUnlocked={ownerVaultUnlocked}
                 ownerAppsScriptUrl={ownerAppsScriptUrl}
                 ownerWebhookUrl={ownerWebhookUrl}
+                onUnlockOwnerVault={(pass) => unlockOwnerVaultWithAccount(pass)}
                 onOpenAdminVault={() => setActiveTab('admin')}
                 onSaveSettings={handleSaveSettingsWithVault}
                 onOpenFormBuilder={() => setActiveTab('gform')}
@@ -1957,6 +2222,8 @@ export default function App() {
                 auditResults={auditResults}
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
+                canEditData={currentPermissions.canEditData}
+                canRunAnalysis={currentPermissions.canRunAnalysis}
                 onSetAuditResults={(results) =>
                   updateActiveSnapshot((prev) => ({ ...prev, auditResults: results }))
                 }
@@ -1989,6 +2256,7 @@ export default function App() {
                 reliability={reliability}
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
+                canRunAnalysis={currentPermissions.canRunAnalysis}
                 onSetReliability={(sum) =>
                   updateActiveSnapshot((prev) => ({ ...prev, reliability: sum }))
                 }
@@ -2005,6 +2273,8 @@ export default function App() {
                 datasetVersion={`v1.${activeProject.datasetVersion}`}
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
+                canEditData={currentPermissions.canEditData}
+                canRunAnalysis={currentPermissions.canRunAnalysis}
                 onPinAnalysis={(item) => {
                   if (!requireEditPermission('Pin Analysis Result')) return;
                   updateActiveSnapshot((prev) => ({
@@ -2048,6 +2318,7 @@ export default function App() {
                 objectives={studyObjectives}
                 uiLang={settings.uiLang}
                 outputLang={settings.outputLang}
+                canExportData={currentPermissions.canExportData}
                 onPrintPdf={handlePrintResultsPdf}
                 onNotify={notify}
               />
@@ -2065,7 +2336,13 @@ export default function App() {
                 ownerVaultUnlocked={ownerVaultUnlocked}
                 onCreateUser={(acc) => setAccounts((prev) => [acc, ...prev])}
                 onUpdateUser={(id, patch) =>
-                  setAccounts((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)))
+                  setAccounts((prev) =>
+                    prev.map((a) => {
+                      if (a.id !== id) return a;
+                      if (a.role === 'owner' && currentUserRole !== 'owner') return a;
+                      return { ...a, ...patch };
+                    })
+                  )
                 }
                 onDeleteUser={(id) =>
                   setAccounts((prev) =>
@@ -2091,6 +2368,9 @@ export default function App() {
                 currentVersion={currentVersion}
                 activeAccount={activeAccount}
                 canAccessPrivateLinks={canAccessPrivateLinks}
+                ownerVaultUnlocked={ownerVaultUnlocked}
+                onUnlockOwnerVault={(pass) => unlockOwnerVaultWithAccount(pass)}
+                onUpdateOwnProfile={handleUpdateOwnProfile}
                 onSaveSettings={handleSaveSettingsWithVault}
                 onResetSettings={() => {
                   setSettings(DEFAULT_SETTINGS);
@@ -2178,6 +2458,135 @@ export default function App() {
           onInstallUpdate={handleInstallUpdate}
         />
 
+        {/* Quick Command Palette & Project Switcher (Ctrl+K) */}
+        {commandOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 p-4 pt-20 backdrop-blur-xs dark:bg-black/70"
+            onClick={() => setCommandOpen(false)}
+          >
+            <div
+              className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#111827]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2.5 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                <Search className="h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={commandQuery}
+                  onChange={(e) => setCommandQuery(e.target.value)}
+                  placeholder={
+                    isAR
+                      ? 'ابحث عن قسم أو مشروع للانتقال السريع...'
+                      : 'Search modules or projects to jump...'
+                  }
+                  className="flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(false)}
+                  className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  ESC
+                </button>
+              </div>
+
+              <div className="max-h-80 overflow-y-auto p-2 space-y-3">
+                <div>
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {isAR ? 'الأقسام والوحدات' : 'Studio Modules'}
+                  </div>
+                  <div className="space-y-0.5">
+                    {visibleNavItems
+                      .filter((item) => {
+                        const q = commandQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          item.labelEn.toLowerCase().includes(q) ||
+                          item.labelAr.toLowerCase().includes(q)
+                        );
+                      })
+                      .map((item) => {
+                        const Icon = item.icon;
+                        const active = item.id === activeTab;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveTab(item.id);
+                              setCommandOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300'
+                                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <Icon className="h-3.5 w-3.5 shrink-0" />
+                              <span>{isAR ? item.labelAr : item.labelEn}</span>
+                            </span>
+                            {active && (
+                              <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400">
+                                {isAR ? 'نشط' : 'Active'}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                {workspace.projects.length > 0 && (
+                  <div>
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      {isAR ? 'المشاريع البحثية' : 'Research Projects'}
+                    </div>
+                    <div className="space-y-0.5">
+                      {workspace.projects
+                        .filter((p) => {
+                          const q = commandQuery.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            p.title.toLowerCase().includes(q) ||
+                            p.domain.toLowerCase().includes(q)
+                          );
+                        })
+                        .map((proj) => {
+                          const isCurrent = proj.id === activeProject.id;
+                          return (
+                            <button
+                              key={proj.id}
+                              type="button"
+                              onClick={() => {
+                                setWorkspace((ws) => ({ ...ws, activeProjectId: proj.id }));
+                                setCommandOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium transition-colors cursor-pointer ${
+                                isCurrent
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 truncate">
+                                <FolderKanban className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">{proj.title}</span>
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                                v1.{proj.datasetVersion}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         <OfflineIndicator uiLang={settings.uiLang} />
 
         {/* Toast Notifications */}
@@ -2191,19 +2600,19 @@ export default function App() {
               key={t.id}
               className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs font-medium shadow-lg ${
                 t.type === 'success'
-                  ? 'border-emerald-300 bg-white text-emerald-700 dark:border-[#238636] dark:bg-[#161b22] dark:text-[#56d364]'
+                  ? 'border-emerald-300 bg-white text-emerald-700 dark:border-emerald-500/40 dark:bg-[#111827] dark:text-emerald-300'
                   : t.type === 'error'
-                    ? 'border-rose-300 bg-white text-rose-700 dark:border-[#f85149] dark:bg-[#161b22] dark:text-[#ff7b72]'
+                    ? 'border-rose-300 bg-white text-rose-700 dark:border-rose-500/40 dark:bg-[#111827] dark:text-rose-300'
                     : t.type === 'warning'
-                      ? 'border-amber-300 bg-white text-amber-800 dark:border-[#d29922] dark:bg-[#161b22] dark:text-[#e3b341]'
-                      : 'border-slate-200 bg-white text-slate-800 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc]'
+                      ? 'border-amber-300 bg-white text-amber-800 dark:border-amber-500/40 dark:bg-[#111827] dark:text-amber-300'
+                      : 'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-[#111827] dark:text-slate-100'
               }`}
             >
               <span>{t.message}</span>
               <button
                 type="button"
                 onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
-                className="text-slate-400 hover:text-slate-700 dark:text-[#8b949e] dark:hover:text-[#f0f6fc] cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-100 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

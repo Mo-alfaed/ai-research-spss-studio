@@ -33,11 +33,13 @@ import {
   UserRole,
 } from '../types/research';
 import { calcMeanSD, formatPValue, shapiroWilkTest } from '../utils/statsMath';
+import { UserAvatar } from './UserAvatar';
 
 interface DashboardTabProps {
   uiLang: OutputLang;
   outputLang: OutputLang;
   activeProject: ResearchProjectMeta;
+  projects?: ResearchProjectMeta[];
   columns: DataColumn[];
   rows: DataRow[];
   auditResults: AuditResultRow[];
@@ -45,9 +47,12 @@ interface DashboardTabProps {
   auditLog: AuditLogEntry[];
   pinnedAnalyses: PinnedAnalysisResult[];
   researcherName: string;
+  avatar?: string;
+  avatarColor?: string;
   userRole: UserRole;
   permissions: UserPermissions;
   onNavigateTab: (tab: TabId) => void;
+  onSelectProject?: (id: string) => void;
   onLoadSample: () => void;
 }
 
@@ -55,6 +60,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   uiLang,
   outputLang,
   activeProject,
+  projects,
   columns,
   rows,
   auditResults,
@@ -62,9 +68,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   auditLog,
   pinnedAnalyses,
   researcherName,
+  avatar,
+  avatarColor,
   userRole,
   permissions,
   onNavigateTab,
+  onSelectProject,
   onLoadSample,
 }) => {
   const isAR = uiLang === 'AR';
@@ -224,25 +233,58 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     <div className="space-y-5">
       {/* Executive Welcome & Context Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-700 dark:text-blue-400">
-            <Layers className="h-3.5 w-3.5" />
-            <span>
-              {isAR ? 'لوحة القيادة الإحصائية التفاعلية' : 'INTERACTIVE STATISTICAL WORKBENCH'}
-            </span>
-            <span className="text-slate-300 dark:text-slate-700">·</span>
-            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-              {isAR ? 'الواجهة:' : 'UI:'} {uiLang} · {isAR ? 'المخرجات:' : 'Outputs:'} {outputLang}
-            </span>
+        <div className="flex items-start gap-3.5">
+          <UserAvatar
+            name={researcherName}
+            avatar={avatar}
+            avatarColor={avatarColor}
+            role={userRole}
+            size="lg"
+            showOwnerBadge
+          />
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-700 dark:text-blue-400">
+              <Layers className="h-3.5 w-3.5" />
+              <span>
+                {isAR ? 'لوحة القيادة الإحصائية التفاعلية' : 'INTERACTIVE STATISTICAL WORKBENCH'}
+              </span>
+              <span className="text-slate-300 dark:text-slate-700">·</span>
+              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                {isAR ? 'الواجهة:' : 'UI:'} {uiLang} · {isAR ? 'المخرجات:' : 'Outputs:'} {outputLang}
+              </span>
+            </div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-2xl">
+              {isAR ? `مرحباً، ${researcherName}` : `Welcome, ${researcherName}`}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+              {projects && projects.length > 1 && onSelectProject ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{isAR ? 'المشروع النشط:' : 'Active Project:'}</span>
+                  <select
+                    value={activeProject.id}
+                    onChange={(e) => onSelectProject(e.target.value)}
+                    aria-label={isAR ? 'تبديل المشروع النشط' : 'Switch active project'}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-800 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title} ({p.domain})
+                      </option>
+                    ))}
+                  </select>
+                  <span className="font-mono text-[11px] text-slate-400">
+                    v1.{activeProject.datasetVersion}
+                  </span>
+                </div>
+              ) : (
+                <span>
+                  {isAR
+                    ? `المشروع النشط: ${activeProject.title} (${activeProject.domain}) — نسخة البيانات v1.${activeProject.datasetVersion}`
+                    : `Active Project: ${activeProject.title} (${activeProject.domain}) — Dataset v1.${activeProject.datasetVersion}`}
+                </span>
+              )}
+            </div>
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-2xl">
-            {isAR ? `مرحباً، ${researcherName}` : `Welcome, ${researcherName}`}
-          </h1>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            {isAR
-              ? `المشروع النشط: ${activeProject.title} (${activeProject.domain}) — نسخة البيانات v1.${activeProject.datasetVersion}`
-              : `Active Project: ${activeProject.title} (${activeProject.domain}) — Dataset v1.${activeProject.datasetVersion}`}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

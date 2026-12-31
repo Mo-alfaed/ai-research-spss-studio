@@ -54,7 +54,7 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
     const strCols = cols.filter((c) => c.type === 'string').map((c) => c.name);
     const lines = [
       '* =========================================================================.',
-      '* AI Research & SPSS Studio — Executable SPSS Syntax',
+      '* Alfaed State lab — Executable SPSS Syntax',
       `* Researcher: ${researcher}`,
       '* =========================================================================.',
       '',
@@ -195,7 +195,7 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
   };
 
   const btnSecondary =
-    'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] whitespace-nowrap cursor-pointer';
+    'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer';
 
   return (
     <div className="space-y-4">
@@ -205,10 +205,10 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
             <Code2 className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-[#f0f6fc]">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               {isAR ? 'استوديو أوامر SPSS' : 'SPSS Syntax Studio'}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-[#8b949e]">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {isAR
                 ? 'ولّد خطة تحليل إحصائي وأوامر .sps قابلة للتنفيذ مع DATASET ACTIVATE وتنسيق OUTPUT MODIFY الجاهز للنشر.'
                 : 'Generate statistical analysis plans and executable .sps syntax with DATASET ACTIVATE and publication-ready OUTPUT MODIFY blocks.'}
@@ -221,7 +221,7 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
             type="button"
             disabled={isGenerating}
             onClick={handleGenerateAI}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1f6feb] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a5fd0] disabled:opacity-50 dark:hover:bg-[#388bfd] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 whitespace-nowrap cursor-pointer"
           >
             {isGenerating ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -253,7 +253,7 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
           <button
             type="button"
             onClick={handleSaveSps}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a7f37] px-4 py-2 text-sm font-semibold text-white hover:bg-[#156d2e] dark:bg-[#238636] dark:hover:bg-[#2ea043] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 whitespace-nowrap cursor-pointer"
           >
             <Download className="h-4 w-4" />
             {isAR ? 'حفظ .sps' : 'Save .sps'}
@@ -262,15 +262,15 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-          <div className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#0d1117]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+          <div className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-900">
             <button
               type="button"
               onClick={() => setSubTab('objectives')}
               className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 subTab === 'objectives'
-                  ? 'bg-[#1f6feb] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-[#8b949e] dark:hover:text-[#f0f6fc]'
+                  ? 'bg-blue-700 text-white shadow-sm dark:bg-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               {isAR ? 'أهداف وفرضيات الدراسة' : 'Study Objectives / Hypotheses'}
@@ -280,8 +280,8 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
               onClick={() => setSubTab('theory')}
               className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 subTab === 'theory'
-                  ? 'bg-[#1f6feb] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-[#8b949e] dark:hover:text-[#f0f6fc]'
+                  ? 'bg-blue-700 text-white shadow-sm dark:bg-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               {isAR ? 'الإطار النظري' : 'Theoretical Framework'}
@@ -309,7 +309,7 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
                   ? '1. التعرف على التوزيع الديموغرافي للمشاركين.\n2. فحص الفروق بين المجموعة الضابطة والتجريبية في Anxiety_Post.\n3. تقييم ثبات المقياس والارتباطات بين الأبعاد.'
                   : '1. To determine participant demographic distributions.\n2. To examine differences between Control and Intervention groups on Anxiety_Post.\n3. To assess scale reliability and correlations across dimensions.'
               }
-              className="mt-3 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc] dark:placeholder-[#6e7681]"
+              className="mt-3 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
             />
           ) : (
             <textarea
@@ -321,20 +321,20 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
                   ? 'اشرح المتغيرات المستقلة والتابعة والوسيطة أو الإطار النظري للدراسة...'
                   : 'Outline independent/dependent variables, mediators, or theoretical framework (e.g., Quasi-Experimental Pre-Post Design, Technology Acceptance Model)...'
               }
-              className="mt-3 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc] dark:placeholder-[#6e7681]"
+              className="mt-3 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
             />
           )}
 
-          <p className="mt-2.5 text-xs text-slate-500 dark:text-[#8b949e]">
+          <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
             {isAR
               ? `تُرسل أسماء الأعمدة المحمّلة (${columns.length}) ونتائج اختبار الاعتدالية (${auditResults.length}) تلقائياً إلى الذكاء الاصطناعي لاختيار الاختبار الأنسب.`
               : `Loaded dataset columns (${columns.length}) and Shapiro-Wilk normality results (${auditResults.length}) are automatically passed to Gemini AI for test selection.`}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-[#21262d]">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {isAR ? 'أوامر SPSS القابلة للتنفيذ (.sps)' : 'Executable SPSS Syntax (.sps)'}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
@@ -345,7 +345,7 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
                   const snippet = getTemplateSnippet(e.target.value);
                   setSyntaxCode((prev) => (prev.trim() ? `${prev.trim()}\n\n${snippet}` : snippet));
                 }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc]"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
                 <option value="">
                   {isAR ? 'إدراج قالب أوامر...' : 'Insert Syntax Template...'}
@@ -397,7 +397,7 @@ export const SpssSyntaxTab: React.FC<SpssSyntaxTabProps> = ({
             spellCheck={false}
             value={syntaxCode}
             onChange={(e) => setSyntaxCode(e.target.value)}
-            className="mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-800 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#090d13] dark:text-[#e6edf3]"
+            className="mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-3.5 font-mono text-xs leading-relaxed text-slate-800 focus:border-blue-600 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
           />
         </div>
       </div>

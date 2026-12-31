@@ -29,6 +29,7 @@ import {
   generateSaltHex,
   hashPasswordLocal,
 } from '../utils/securityVault';
+import { AVATAR_COLOR_PRESETS, UserAvatar } from './UserAvatar';
 
 interface LoginScreenProps {
   accounts: ResearcherAccount[];
@@ -105,6 +106,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [email, setEmail] = useState(!hasOwner ? OWNER_EMAIL : '');
   const [institution, setInstitution] = useState('');
   const [specialty, setSpecialty] = useState('');
+  const [avatarColor, setAvatarColor] = useState<string>('cobalt');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [remember, setRemember] = useState(true);
@@ -208,6 +210,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         specialty: specialty.trim() || 'Biostatistics & Research',
         role: 'owner',
         status: 'active',
+        avatarColor,
         permissions: defaultPermissionsForRole('owner'),
         passwordHash,
         salt,
@@ -267,6 +270,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         specialty: specialty.trim() || undefined,
         role: 'researcher',
         status: 'active',
+        avatarColor,
         permissions: defaultPermissionsForRole('researcher'),
         passwordHash,
         salt,
@@ -716,6 +720,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     </div>
                   </div>
 
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {isAR ? 'لون الشارة الشخصية' : 'Profile Badge Color'}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {AVATAR_COLOR_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setAvatarColor(preset.id)}
+                          title={preset.label}
+                          className={`h-6 w-6 rounded-full ${preset.bg} transition-transform cursor-pointer ${
+                            avatarColor === preset.id
+                              ? 'scale-110 ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-[#111827]'
+                              : 'opacity-75 hover:opacity-100'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
                   <button
                     type="submit"
                     disabled={submitting}
@@ -745,13 +770,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           setEmail(acc.email);
                           setErrorMsg('');
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/40 cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-500/40 cursor-pointer"
                       >
-                        {acc.role === 'owner' ? (
-                          <Crown className="h-3.5 w-3.5 text-amber-500" />
-                        ) : (
-                          <User className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                        )}
+                        <UserAvatar
+                          name={acc.fullName}
+                          avatar={acc.avatar}
+                          avatarColor={acc.avatarColor}
+                          role={acc.role}
+                          size="xs"
+                          showOwnerBadge
+                        />
                         <span>{acc.fullName}</span>
                       </button>
                     ))}

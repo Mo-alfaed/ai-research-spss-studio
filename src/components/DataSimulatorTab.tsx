@@ -11,6 +11,7 @@ interface DataSimulatorTabProps {
   simN: number;
   uiLang?: OutputLang;
   outputLang: OutputLang;
+  canEditData?: boolean;
   onChangeSimN: (n: number) => void;
   onGenerateDataset: (columns: DataColumn[], rows: DataRow[]) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
@@ -37,6 +38,7 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
   simN,
   uiLang,
   outputLang,
+  canEditData = true,
   onChangeSimN,
   onGenerateDataset,
   onNotify,
@@ -137,6 +139,13 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
   };
 
   const handleSimulate = () => {
+    if (!canEditData) {
+      onNotify(
+        isAR ? 'وضع القراءة فقط — لا يمكن توليد أو استبدال البيانات.' : 'Read-only account: generating datasets is disabled.',
+        'error'
+      );
+      return;
+    }
     if (!queue.length) {
       onNotify(
         isAR
@@ -157,10 +166,10 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
   };
 
   const inputCls =
-    'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1f6feb] focus:outline-none dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#f0f6fc]';
-  const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-[#8b949e]';
+    'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+  const labelCls = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-400';
   const btnSecondary =
-    'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] whitespace-nowrap cursor-pointer';
+    'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer';
 
   return (
     <div className="space-y-4">
@@ -170,10 +179,10 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-[#f0f6fc]">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               {isAR ? 'محاكي البيانات المتقدم' : 'Advanced Data Simulator'}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-[#8b949e]">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {isAR
                 ? 'ولّد بيانات بحثية واقعية للتدريب واختبار الفرضيات عبر التصاميم المقطعية والتجريبية والطولية.'
                 : 'Generate realistic datasets for training and hypothesis testing across cross-sectional, experimental, and longitudinal designs.'}
@@ -215,8 +224,9 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
           </button>
           <button
             type="button"
+            disabled={!canEditData}
             onClick={handleSimulate}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1a7f37] px-4 py-2 text-sm font-semibold text-white hover:bg-[#156d2e] dark:bg-[#238636] dark:hover:bg-[#2ea043] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-500 whitespace-nowrap cursor-pointer"
           >
             <Play className="h-4 w-4" />
             {isAR ? 'توليد البيانات' : 'Generate Dataset'}
@@ -226,8 +236,8 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-            <h2 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900 dark:border-[#21262d] dark:text-[#f0f6fc]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+            <h2 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
               {isAR ? '01. بنية تصميم الدراسة' : '01. Study Design Architecture'}
             </h2>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -270,12 +280,12 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-            <h2 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900 dark:border-[#21262d] dark:text-[#f0f6fc]">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+            <h2 className="border-b border-slate-100 pb-3 text-sm font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
               {isAR ? '02. منشئ المتغيرات' : '02. Variable Builders'}
             </h2>
 
-            <div className="mt-3 flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#0d1117]">
+            <div className="mt-3 flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-900">
               {(
                 [
                   ['categorical', isAR ? 'فئوي' : 'Categorical'],
@@ -289,8 +299,8 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
                   onClick={() => setBuilderTab(key)}
                   className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     builderTab === key
-                      ? 'bg-[#1f6feb] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-[#8b949e] dark:hover:text-[#f0f6fc]'
+                      ? 'bg-blue-700 text-white shadow-sm dark:bg-blue-600'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   }`}
                 >
                   {label}
@@ -457,7 +467,7 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
             <button
               type="button"
               onClick={addVariable}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1f6feb] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1a5fd0] dark:hover:bg-[#388bfd] cursor-pointer"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               {isAR ? 'إضافة المتغير إلى القائمة' : 'Add Variable to Queue'}
@@ -466,9 +476,9 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
         </div>
 
         {/* Queue */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-[#30363d] dark:bg-[#161b22] dark:shadow-none">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-[#21262d]">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               {isAR
                 ? `03. قائمة متغيرات المحاكاة · ${queue.length} متغيرات`
                 : `03. Simulation Schema Queue · ${queue.length} variables`}
@@ -477,7 +487,7 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
               <button
                 type="button"
                 onClick={() => setQueue(DEFAULT_QUEUE)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#30363d] dark:bg-[#1c2128] dark:text-[#f0f6fc] dark:hover:bg-[#21262d] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 {isAR ? 'استعادة الافتراضي' : 'Reset Defaults'}
@@ -485,7 +495,7 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
               <button
                 type="button"
                 onClick={() => setQueue([])}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-[#f85149]/40 dark:bg-[#f85149]/10 dark:text-[#ff7b72] dark:hover:bg-[#f85149]/20 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {isAR ? 'مسح' : 'Clear'}
@@ -493,9 +503,9 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 divide-y divide-slate-100 dark:divide-[#21262d]">
+          <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
             {!queue.length ? (
-              <div className="py-12 text-center text-sm text-slate-500 dark:text-[#8b949e]">
+              <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
                 {isAR
                   ? 'القائمة فارغة. أضف متغيرات أو استورد مخطط Excel.'
                   : 'Queue is empty. Add variables or import an Excel schema.'}
@@ -504,10 +514,10 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
               queue.map((v) => (
                 <div key={v.id} className="flex items-center justify-between gap-3 py-3">
                   <div>
-                    <div className="font-semibold text-slate-900 dark:text-[#f0f6fc]">{v.name}</div>
+                    <div className="font-semibold text-slate-900 dark:text-slate-100">{v.name}</div>
                     <div
                       dir="ltr"
-                      className="mt-0.5 font-mono text-xs text-slate-500 dark:text-[#8b949e]"
+                      className="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400"
                     >
                       {v.type === 'categorical' && `Categorical · ${v.categories}`}
                       {v.type === 'continuous' &&
@@ -519,7 +529,7 @@ export const DataSimulatorTab: React.FC<DataSimulatorTabProps> = ({
                   <button
                     type="button"
                     onClick={() => setQueue((prev) => prev.filter((item) => item.id !== v.id))}
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-[#f85149]/30 dark:bg-[#f85149]/10 dark:text-[#ff7b72] dark:hover:bg-[#f85149]/20 cursor-pointer"
+                    className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer"
                   >
                     {isAR ? 'حذف' : 'Remove'}
                   </button>

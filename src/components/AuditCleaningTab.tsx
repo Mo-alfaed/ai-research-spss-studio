@@ -16,6 +16,8 @@ interface AuditCleaningTabProps {
   auditResults: AuditResultRow[];
   uiLang?: OutputLang;
   outputLang: OutputLang;
+  canEditData?: boolean;
+  canRunAnalysis?: boolean;
   onApplyCleanedRows: (
     nextRows: DataRow[],
     auditResults: AuditResultRow[],
@@ -40,6 +42,8 @@ export const AuditCleaningTab: React.FC<AuditCleaningTabProps> = ({
   auditResults,
   uiLang,
   outputLang,
+  canEditData = true,
+  canRunAnalysis = true,
   onApplyCleanedRows,
   onSetAuditResults,
   onLogAudit,
@@ -201,6 +205,13 @@ export const AuditCleaningTab: React.FC<AuditCleaningTabProps> = ({
   };
 
   const handleRemoveDuplicates = () => {
+    if (!canEditData || !canRunAnalysis) {
+      onNotify(
+        isAR ? 'حسابك لا يملك صلاحية تعديل أو تنظيف البيانات.' : 'Your account lacks permission to modify or clean data.',
+        'warning'
+      );
+      return;
+    }
     if (!rows.length) {
       onNotify(isAR ? 'لا توجد بيانات لفحص التكرار.' : 'No dataset loaded.', 'warning');
       return;
@@ -237,6 +248,20 @@ export const AuditCleaningTab: React.FC<AuditCleaningTabProps> = ({
   };
 
   const runAudit = (applyCleaning: boolean) => {
+    if (!canRunAnalysis) {
+      onNotify(
+        isAR ? 'حسابك لا يملك صلاحية تشغيل الفحوصات الإحصائية.' : 'Your account lacks permission to run statistical audits.',
+        'warning'
+      );
+      return;
+    }
+    if (applyCleaning && !canEditData) {
+      onNotify(
+        isAR ? 'حسابك للعرض فقط ولا يمكنه تعديل قيم البيانات.' : 'Read-only account cannot apply imputation or winsorization.',
+        'warning'
+      );
+      return;
+    }
     if (!rows.length) {
       onNotify(
         isAR
@@ -299,6 +324,13 @@ export const AuditCleaningTab: React.FC<AuditCleaningTabProps> = ({
   };
 
   const runSmartAutoOptimize = () => {
+    if (!canRunAnalysis || !canEditData) {
+      onNotify(
+        isAR ? 'يتطلب التحسين التلقائي صلاحية تعديل البيانات وتشغيل التحليل.' : 'Smart Auto-Optimize requires both Edit Data and Run Analysis permissions.',
+        'warning'
+      );
+      return;
+    }
     if (!rows.length) {
       onNotify(
         isAR
@@ -404,32 +436,36 @@ export const AuditCleaningTab: React.FC<AuditCleaningTabProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={!canRunAnalysis || !canEditData}
             onClick={runSmartAutoOptimize}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-blue-600 dark:hover:bg-blue-500 whitespace-nowrap cursor-pointer"
           >
             <Wand2 className="h-4 w-4" />
             {isAR ? 'التحسين التلقائي الذكي' : 'Smart Auto-Optimize'}
           </button>
           <button
             type="button"
+            disabled={!canRunAnalysis}
             onClick={() => runAudit(false)}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer"
           >
             <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             {isAR ? 'فحص تشخيصي فقط' : 'Diagnostic Audit'}
           </button>
           <button
             type="button"
+            disabled={!canRunAnalysis || !canEditData}
             onClick={() => runAudit(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-emerald-600 dark:hover:bg-emerald-500 whitespace-nowrap cursor-pointer"
           >
             <Sparkles className="h-4 w-4" />
             {isAR ? 'تعويض + تقليم' : 'Impute + Winsorize'}
           </button>
           <button
             type="button"
+            disabled={!canRunAnalysis || !canEditData}
             onClick={handleRemoveDuplicates}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 whitespace-nowrap cursor-pointer"
           >
             <CopyX className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             {isAR ? 'حذف المكرر' : 'Deduplicate'}

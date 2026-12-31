@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "alfaed-state-lab",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Alfaed State lab — Academic Research & SPSS Statistical Analysis Studio",
   "author": "Mohammed Al-Faed",
   "type": "module",
@@ -59,9 +59,27 @@
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Alfaed-State-lab-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Alfaed-State-lab-Portable-${version}.${ext}"
     },
     "publish": [
       {
